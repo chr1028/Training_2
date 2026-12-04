@@ -90,6 +90,20 @@ let lastTime = 0;
 const PHASE_KEYS = ["standToBottom", "riseUp", "lowerDown", "bottomToStand"];
 
 /* =======================================================================
+   LEGEND IMAGES
+   ======================================================================= */
+const legendImgs = {
+  jack: new Image(),
+  pulley: new Image(),
+  rope: new Image(),
+  carabiner: new Image()
+};
+legendImgs.jack.src = "jack.png";
+legendImgs.pulley.src = "pulley.png";
+legendImgs.rope.src = "rope.png";
+legendImgs.carabiner.src = "carabiner.png";
+
+/* =======================================================================
    CANVAS
    ======================================================================= */
 const cv = document.getElementById("cv");
@@ -105,7 +119,7 @@ function resize() {
 window.addEventListener("resize", resize);
 
 /* =======================================================================
-   GEOMETRY  (world coords: +y up, ground y = 0)
+   GEOMETRY
    ======================================================================= */
 const SCALE_3 = 1 / 3;
 const JACK_H = 40 * SCALE_3;
@@ -131,13 +145,6 @@ const PLAYER_STAND_X = PULLEY.x - 60;
 
 /* =======================================================================
    POSES
-   -----------------------------------------------------------------------
-   Man rigid (same size in pushup as standing). Knees stay STRAIGHT:
-   the leg is a single straight line from hip to backFoot; hip->backFoot
-   direction is fixed relative to shoulder->frontHand direction so the
-   whole lower body stays a straight line during the pushup.
-   Carabiner is on the BACK of the man's torso (opposite side from face,
-   i.e. toward hip / away from chest front).
    ======================================================================= */
 function standPose() {
   const H = PLAYER_H;
@@ -151,7 +158,6 @@ function standPose() {
   };
 }
 
-/* Pushup pose: straight body line, knee straight. Wrist below chest. */
 function bodyPushupPose(chestY) {
   const H = PLAYER_H;
   const chestX = PULLEY.x - 30;
@@ -159,7 +165,6 @@ function bodyPushupPose(chestY) {
   const hip      = { x: chestX - H * 0.45, y: chestY - 2 };
   const head     = { x: chestX + H * 0.10, y: chestY + 6 };
   const frontHand = { x: chestX - 2, y: 4 };
-  // Straight body line: hip -> backFoot continues opposite of chest->head
   const backFoot  = { x: chestX - H * 0.80, y: 4 };
   return { hip, shoulder, head, frontHand, backFoot, facingRight: true };
 }
@@ -196,13 +201,6 @@ function easeInOut(t) { return t < 0.5 ? 2*t*t : -1 + (4 - 2*t) * t; }
 
 /* =======================================================================
    BEAT DECOMPOSITION
-   -----------------------------------------------------------------------
-   Cycle timeline:
-     [startFadeIn]  walk away (back view), jack alpha 0 -> 1
-     [pushup beats] side view, jack full, 4 beats
-     [endFadeOut]   man turns away, jack alpha 1 -> 0, walks away
-   Loop is seamless because start and end both are walking-away with
-   jack faded to 0.
    ======================================================================= */
 function currentBeat() {
   if (!running) {
@@ -215,7 +213,6 @@ function currentBeat() {
   const tInCycle = (phaseT % repTimeSec) / repTimeSec;
 
   if (tInCycle < halfWalk) {
-    // START fade-in
     const walkT = tInCycle / halfWalk;
     const jackAlpha = Math.pow(walkT, 1.5);
     return { sideView: false, backView: true, pose: null,
@@ -223,7 +220,6 @@ function currentBeat() {
              armReach: 0 };
   }
   if (tInCycle >= 1 - halfWalk) {
-    // END fade-out
     const walkT = (tInCycle - (1 - halfWalk)) / halfWalk;
     const jackAlpha = 1 - Math.pow(walkT, 0.7);
     return { sideView: false, backView: true, pose: null,
@@ -231,7 +227,6 @@ function currentBeat() {
              armReach: 0 };
   }
 
-  // Pushup beats
   const u = (tInCycle - halfWalk) / (1 - 2 * halfWalk);
   const beatW = 1 / 4;
   const idx = Math.min(3, Math.floor(u / beatW));
@@ -243,19 +238,14 @@ function currentBeat() {
   if (key === "riseUp") leverT = easeInOut(localT);
   else if (key === "lowerDown") leverT = 1 - easeInOut(localT);
 
-  // armReach drives the hand reaching toward the rope loop:
-  //   0 -> hand at rest
-  //   1 -> hand at rope loop (about to hook / detach)
   let attached = false;
   let armReach = 0;
   if (key === "standToBottom") {
-    // reach during the second half of the descent to pick up loop
     if (localT > 0.5) armReach = (localT - 0.5) / 0.5;
     if (localT >= 0.98) attached = true;
   } else if (key === "riseUp" || key === "lowerDown") {
-    attached = true; armReach = 0; // chest carries the loop
+    attached = true; armReach = 0;
   } else if (key === "bottomToStand") {
-    // detach early during rise; release hand back to rest
     if (localT < 0.20) { attached = false; armReach = 1 - localT / 0.2; }
     else { attached = false; armReach = 0; }
   }
@@ -279,9 +269,8 @@ function draw() {
 
   const beat = currentBeat();
 
-  /* ---- ANIMATION REGION (below legend, centered, 3x zoom) ---- */
-  const animTop = H * 0.50;   // animation lives below the legend
-  const animH = H - animTop - 60;  // leave room for stop button
+  const animTop = H * 0.50;
+  const animH = H - animTop - 60;
   const animW = W;
 
   ctx.save();
@@ -289,21 +278,18 @@ function draw() {
   ctx.rect(0, animTop, animW, animH);
   ctx.clip();
 
-  // World-to-screen, 3x zoom around midpoint of man+jack
   const sceneW = 800, sceneH = 220;
   const baseScale = Math.min(animW / sceneW, animH / sceneH);
   const zoom = 3;
   const scale = baseScale * zoom;
-  // Center the midpoint of the man (PLAYER_STAND_X + something) and jack
   const midWorldX = (PLAYER_STAND_X + JACK_X) / 2;
   const midWorldY = 30;
   const originX = animW / 2 - midWorldX * scale;
-  const originY = animTop + animH - 30;   // ground near bottom
+  const originY = animTop + animH - 30;
 
   ctx.translate(originX, originY);
   ctx.scale(scale, -scale);
 
-  // Ground
   ctx.strokeStyle = COLORS.ground;
   ctx.lineWidth = 2 / scale;
   ctx.beginPath();
@@ -326,18 +312,13 @@ function draw() {
 }
 
 /* =======================================================================
-   LEGEND  (top half)
-   -----------------------------------------------------------------------
-   Four rows, each 10% of screen height max. Each row: object drawing on
-   the left, then a text placeholder + a square image placeholder on the
-   right side of the row.
+   LEGEND
    ======================================================================= */
 function drawLegend(W, H) {
   const rowH = Math.min(H * 0.10, (H * 0.50) / 4);
   const totalH = rowH * 4;
   const top = (H * 0.50 - totalH) / 2 + 6;
 
-  // Background panel
   ctx.fillStyle = COLORS.legendBg;
   ctx.fillRect(0, 0, W, H * 0.50);
   ctx.strokeStyle = COLORS.ground;
@@ -348,9 +329,9 @@ function drawLegend(W, H) {
   ctx.stroke();
 
   const rows = [
-    { key: "jack",     label: "Jack & lever (start)" },
-    { key: "pulley",   label: "Pulley (start)" },
-    { key: "rope",     label: "Rope (start)" },
+    { key: "jack",     label: "Jack & lever" },
+    { key: "pulley",   label: "Pulley" },
+    { key: "rope",     label: "Rope" },
     { key: "carabiner",label: "Carabiner" },
   ];
 
@@ -363,11 +344,10 @@ function drawLegend(W, H) {
     const y = top + i * rowH;
     const row = rows[i];
 
-    // Icon box
+    // Icon box (drawn on canvas for consistent styling)
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(12, y + 4, iconColW - 12, rowH - 8);
 
-    // Draw the object in its starting pose inside the icon box
     ctx.save();
     ctx.beginPath();
     ctx.rect(12, y + 4, iconColW - 12, rowH - 8);
@@ -375,25 +355,32 @@ function drawLegend(W, H) {
     drawLegendIcon(row.key, 12, y + 4, iconColW - 12, rowH - 8);
     ctx.restore();
 
-    // Text placeholder
+    // Text label
     ctx.fillStyle = COLORS.legendText;
     ctx.font = "14px system-ui";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(row.label, textStartX, y + rowH * 0.30);
 
-    // Image placeholder square (10% of screen height max)
+    // Image (the actual uploaded photo)
     const imgSize = Math.min(rowH - 10, H * 0.10);
     const imgX = imgStartX;
     const imgY = y + (rowH - imgSize) / 2;
-    ctx.strokeStyle = COLORS.ground;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(imgX, imgY, imgSize, imgSize);
-    ctx.fillStyle = COLORS.legendText;
-    ctx.font = "11px system-ui";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("image", imgX + imgSize / 2, imgY + imgSize / 2);
+    const img = legendImgs[row.key];
+    
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, imgX, imgY, imgSize, imgSize);
+    } else {
+      // Fallback placeholder if image isn't loaded yet
+      ctx.strokeStyle = COLORS.ground;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(imgX, imgY, imgSize, imgSize);
+      ctx.fillStyle = COLORS.legendText;
+      ctx.font = "11px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("image", imgX + imgSize / 2, imgY + imgSize / 2);
+    }
   }
 }
 
@@ -406,7 +393,6 @@ function drawLegendIcon(key, x, y, w, h) {
   ctx.translate(cx, cy);
 
   if (key === "jack") {
-    // mini jack + lever
     ctx.fillStyle = COLORS.jack;
     ctx.fillRect(-s * 0.35, s * 0.2, s * 0.7, s * 0.7);
     ctx.strokeStyle = COLORS.lever;
@@ -439,7 +425,6 @@ function drawLegendIcon(key, x, y, w, h) {
     ctx.moveTo(0, -s * 1.2);
     ctx.lineTo(0, s * 0.4);
     ctx.stroke();
-    // little loop
     ctx.beginPath();
     ctx.arc(s * 0.3, s * 0.6, s * 0.3, 0, Math.PI * 2);
     ctx.stroke();
@@ -512,7 +497,6 @@ function drawJackAndRope(leverT, attached, pose, armReach) {
   ctx.arc(loopEnd.x, loopEnd.y, 3, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Reaching hand (skin) toward loopEnd when armReach > 0
   if (armReach > 0 && pose) {
     const hand = {
       x: pose.frontHand.x + (loopEnd.x - pose.frontHand.x) * armReach,
@@ -535,7 +519,6 @@ function drawPlayerSide(pose, ropeAttached, armReach) {
   const limbW  = H * 0.07;
   const headR  = H * 0.07;
 
-  // Torso
   ctx.strokeStyle = COLORS.player;
   ctx.lineWidth = torsoW;
   ctx.lineCap = "round";
@@ -544,20 +527,17 @@ function drawPlayerSide(pose, ropeAttached, armReach) {
   ctx.lineTo(shoulder.x, shoulder.y);
   ctx.stroke();
 
-  // Leg (single straight line, knee straight)
   ctx.lineWidth = limbW;
   ctx.beginPath();
   ctx.moveTo(hip.x, hip.y);
   ctx.lineTo(backFoot.x, backFoot.y);
   ctx.stroke();
 
-  // Head
   ctx.fillStyle = COLORS.player;
   ctx.beginPath();
   ctx.arc(head.x, head.y, headR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Upper arm
   const elbow = { x: shoulder.x + (frontHand.x - shoulder.x) * 0.55,
                   y: shoulder.y + (frontHand.y - shoulder.y) * 0.55 };
   ctx.strokeStyle = COLORS.player;
@@ -567,7 +547,6 @@ function drawPlayerSide(pose, ropeAttached, armReach) {
   ctx.lineTo(elbow.x, elbow.y);
   ctx.stroke();
 
-  // Forearm
   ctx.strokeStyle = COLORS.skin;
   ctx.lineWidth = limbW * 0.6;
   ctx.beginPath();
@@ -575,13 +554,11 @@ function drawPlayerSide(pose, ropeAttached, armReach) {
   ctx.lineTo(frontHand.x, frontHand.y);
   ctx.stroke();
 
-  // Shoe
   ctx.fillStyle = COLORS.player;
   ctx.fillRect(backFoot.x - 6, backFoot.y - 2, 12, 5);
   ctx.fillStyle = COLORS.sole;
   ctx.fillRect(backFoot.x - 6, backFoot.y - 2, 12, 1);
 
-  // Carabiner on BACK of torso (opposite side of face direction)
   const cb = { x: shoulder.x - 2, y: shoulder.y - 4 };
   ctx.fillStyle = COLORS.carabiner;
   ctx.beginPath();
@@ -594,7 +571,7 @@ function drawPlayerSide(pose, ropeAttached, armReach) {
 }
 
 /* =======================================================================
-   PLAYER BACK VIEW (walking)
+   PLAYER BACK VIEW
    ======================================================================= */
 function drawPlayerBackWalking(walkT) {
   const cx = PLAYER_STAND_X + 20;
