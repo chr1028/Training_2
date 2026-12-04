@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pushup Jack Animation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0d1117; color: #e6edf3;
+    font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+  #setupScreen { flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; padding: 24px; }
+  .field { display: flex; align-items: center; gap: 12px; width: 340px; }
+  .field label { flex: 1; font-size: 15px; color: #9da7b3; }
+  .field input { width: 100px; padding: 8px 10px; font-size: 15px;
+    background: #161b22; border: 1px solid #30363d; color: #e6edf3;
+    border-radius: 6px; text-align: center; }
+  #startBtn { margin-top: 16px; padding: 14px 60px; font-size: 20px;
+    font-weight: 700; background: #238636; color: #fff; border: none;
+    border-radius: 8px; cursor: pointer; }
+  #startBtn:hover { background: #2ea043; }
+
+  #animScreen { flex: 1; display: none; flex-direction: column; }
+  #animScreen.active { display: flex; }
+  #canvasWrap { flex: 1; position: relative; background: #161b22; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #stopBtn { width: 46px; height: 46px; margin: 10px auto;
+    background: #30363d; border: 1px solid #484f58; border-radius: 8px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  #stopBtn:hover { background: #484f58; }
+  #stopBtn::after { content: ""; width: 16px; height: 16px;
+    background: #e6edf3; display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="setupScreen">
+    <div class="field">
+      <label>Time per rep (seconds)</label>
+      <input id="inpRepTime" type="number" value="30" min="1" step="0.5">
+    </div>
+    <div class="field">
+      <label>Walking time (% of rep)</label>
+      <input id="inpWalkPct" type="number" value="10" min="0" max="100" step="1">
+    </div>
+    <button id="startBtn">START</button>
+  </div>
+
+  <div id="animScreen">
+    <div id="canvasWrap"><canvas id="cv"></canvas></div>
+    <button id="stopBtn" title="Stop"></button>
+  </div>
+</div>
+
+<script>
+/* =======================================================================
+   CONFIG
+   ======================================================================= */
+const COLORS = {
+  jack:      "#c0392b",
+  jackDark:  "#922b21",
+  lever:     "#c0392b",
+  rope:      "#8b5a2b",
+  pulley:    "#7f8c8d",
+  ground:    "#30363d",
+  bg:        "#161b22",
+  player:    "#000000",
+  skin:      "#f5d0a9",
+  vest:      "#000000",
+  carabiner: "#9aa0a6",
+  sole:      "#ffffff",
+  legendBg:  "#0d1117",
+  legendText:"#9da7b3",
+};
+
+/* =======================================================================
+   STATE
+   ======================================================================= */
+let repTimeSec = 30;
+let walkPct = 10;
+
+let running = false;
+let phaseT = 0;
+let rafId = null;
+let lastTime = 0;
+
+const PHASE_KEYS = ["standToBottom", "riseUp", "lowerDown", "bottomToStand"];
+
+/* =======================================================================
+   CANVAS
+   ======================================================================= */
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+function resize() {
+  const r = document.getElementById("canvasWrap").getBoundingClientRect();
+  cv.width = r.width * devicePixelRatio;
+  cv.height = r.height * devicePixelRatio;
+  cv.style.width = r.width + "px";
+  cv.style.height = r.height + "px";
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+/* =======================================================================
+   GEOMETRY  (world coords: +y up, ground y = 0)
+   ======================================================================= */
+const SCALE_3 = 1 / 3;
+const JACK_H = 40 * SCALE_3;
+const JACK_W = 30 * SCALE_3;
+const LEVER_LEN = 120 * SCALE_3;
+const LEVER_TOP_Y = JACK_H;
+
+const LEVER_ANG_START = Math.PI * (3 / 4);
+const LEVER_ANG_PUSHUP = Math.PI * (11 / 12);
+
+const LEVER_TIP_Y_START = LEVER_TOP_Y + Math.sin(LEVER_ANG_START) * LEVER_LEN;
+const PLAYER_H = 3 * LEVER_TIP_Y_START;
+
+const JACK_X = 520;
+
+const PULLEY = (() => {
+  const tipX = JACK_X + Math.cos(LEVER_ANG_START) * LEVER_LEN;
+  return { x: tipX, y: 4, r: 6 };
+})();
+const LOOP_OFFSET = 8;
+
+const PLAYER_STAND_X = PULLEY.x - 60;
+
+/* =======================================================================
+   POSES
+   -----------------------------------------------------------------------
+   Man rigid (same size in pushup as standing). Knees stay STRAIGHT:
+   the leg is a single straight line from hip to backFoot; hip->backFoot
+   direction is fixed relative to shoulder->frontHand direction so the
+   whole lower body stays a straight line during the pushup.
+   Carabiner is on the BACK of the man's torso (opposite side from face,
+   i.e. toward hip / away from chest front).
+   ======================================================================= */
+function standPose() {
+  const H = PLAYER_H;
+  return {
+    hip:      { x: PLAYER_STAND_X,        y: H * 0.50 },
+    shoulder: { x: PLAYER_STAND_X + 4,    y: H * 0.78 },
+    head:     { x: PLAYER_STAND_X + 12,   y: H * 0.92 },
+    frontHand:{ x: PLAYER_STAND_X + 6,    y: H * 0.42 },
+    backFoot: { x: PLAYER_STAND_X - 4,    y: 4 },
+    facingRight: true,
+  };
+}
+
+/* Pushup pose: straight body line, knee straight. Wrist below chest. */
+function bodyPushupPose(chestY) {
+  const H = PLAYER_H;
+  const chestX = PULLEY.x - 30;
+  const shoulder = { x: chestX, y: chestY };
+  const hip      = { x: chestX - H * 0.45, y: chestY - 2 };
+  const head     = { x: chestX + H * 0.10, y: chestY + 6 };
+  const frontHand = { x: chestX - 2, y: 4 };
+  // Straight body line: hip -> backFoot continues opposite of chest->head
+  const backFoot  = { x: chestX - H * 0.80, y: 4 };
+  return { hip, shoulder, head, frontHand, backFoot, facingRight: true };
+}
+function bottomPushupPose() { return bodyPushupPose(14); }
+function topPushupPose()    { return bodyPushupPose(28); }
+
+function playerPoseFor(phaseKey, t) {
+  switch (phaseKey) {
+    case "standToBottom":
+      return blendPose(standPose(), bottomPushupPose(), easeInOut(t));
+    case "riseUp":
+      return blendPose(bottomPushupPose(), topPushupPose(), easeInOut(t));
+    case "lowerDown":
+      return blendPose(topPushupPose(), bottomPushupPose(), easeInOut(t));
+    case "bottomToStand":
+      return blendPose(bottomPushupPose(), standPose(), easeInOut(t));
+    default:
+      return standPose();
+  }
+}
+function blendPose(a, b, t) {
+  return {
+    hip:      lerpPt(a.hip, b.hip, t),
+    shoulder: lerpPt(a.shoulder, b.shoulder, t),
+    head:     lerpPt(a.head, b.head, t),
+    frontHand:lerpPt(a.frontHand, b.frontHand, t),
+    backFoot: lerpPt(a.backFoot, b.backFoot, t),
+    facingRight: b.facingRight,
+  };
+}
+function lerpPt(a, b, t) { return { x: a.x + (b.x - a.x) * t,
+                                    y: a.y + (b.y - a.y) * t }; }
+function easeInOut(t) { return t < 0.5 ? 2*t*t : -1 + (4 - 2*t) * t; }
+
+/* =======================================================================
+   BEAT DECOMPOSITION
+   -----------------------------------------------------------------------
+   Cycle timeline:
+     [startFadeIn]  walk away (back view), jack alpha 0 -> 1
+     [pushup beats] side view, jack full, 4 beats
+     [endFadeOut]   man turns away, jack alpha 1 -> 0, walks away
+   Loop is seamless because start and end both are walking-away with
+   jack faded to 0.
+   ======================================================================= */
+function currentBeat() {
+  if (!running) {
+    return { sideView: true, backView: false, pose: standPose(),
+             leverT: 0, ropeAttachedToPlayer: false, walkT: 0,
+             jackAlpha: 1, armReach: 0 };
+  }
+  const walkFraction = Math.min(1, Math.max(0, walkPct / 100));
+  const halfWalk = walkFraction / 2;
+  const tInCycle = (phaseT % repTimeSec) / repTimeSec;
+
+  if (tInCycle < halfWalk) {
+    // START fade-in
+    const walkT = tInCycle / halfWalk;
+    const jackAlpha = Math.pow(walkT, 1.5);
+    return { sideView: false, backView: true, pose: null,
+             leverT: 0, ropeAttachedToPlayer: false, walkT, jackAlpha,
+             armReach: 0 };
+  }
+  if (tInCycle >= 1 - halfWalk) {
+    // END fade-out
+    const walkT = (tInCycle - (1 - halfWalk)) / halfWalk;
+    const jackAlpha = 1 - Math.pow(walkT, 0.7);
+    return { sideView: false, backView: true, pose: null,
+             leverT: 0, ropeAttachedToPlayer: false, walkT, jackAlpha,
+             armReach: 0 };
+  }
+
+  // Pushup beats
+  const u = (tInCycle - halfWalk) / (1 - 2 * halfWalk);
+  const beatW = 1 / 4;
+  const idx = Math.min(3, Math.floor(u / beatW));
+  const localT = (u - idx * beatW) / beatW;
+  const key = PHASE_KEYS[idx];
+  const pose = playerPoseFor(key, localT);
+
+  let leverT = 0;
+  if (key === "riseUp") leverT = easeInOut(localT);
+  else if (key === "lowerDown") leverT = 1 - easeInOut(localT);
+
+  // armReach drives the hand reaching toward the rope loop:
+  //   0 -> hand at rest
+  //   1 -> hand at rope loop (about to hook / detach)
+  let attached = false;
+  let armReach = 0;
+  if (key === "standToBottom") {
+    // reach during the second half of the descent to pick up loop
+    if (localT > 0.5) armReach = (localT - 0.5) / 0.5;
+    if (localT >= 0.98) attached = true;
+  } else if (key === "riseUp" || key === "lowerDown") {
+    attached = true; armReach = 0; // chest carries the loop
+  } else if (key === "bottomToStand") {
+    // detach early during rise; release hand back to rest
+    if (localT < 0.20) { attached = false; armReach = 1 - localT / 0.2; }
+    else { attached = false; armReach = 0; }
+  }
+
+  return { sideView: true, backView: false, pose,
+           leverT, ropeAttachedToPlayer: attached, walkT: 0,
+           jackAlpha: 1, armReach };
+}
+
+/* =======================================================================
+   DRAW
+   ======================================================================= */
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (W === 0) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  drawLegend(W, H);
+
+  const beat = currentBeat();
+
+  /* ---- ANIMATION REGION (below legend, centered, 3x zoom) ---- */
+  const animTop = H * 0.50;   // animation lives below the legend
+  const animH = H - animTop - 60;  // leave room for stop button
+  const animW = W;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, animTop, animW, animH);
+  ctx.clip();
+
+  // World-to-screen, 3x zoom around midpoint of man+jack
+  const sceneW = 800, sceneH = 220;
+  const baseScale = Math.min(animW / sceneW, animH / sceneH);
+  const zoom = 3;
+  const scale = baseScale * zoom;
+  // Center the midpoint of the man (PLAYER_STAND_X + something) and jack
+  const midWorldX = (PLAYER_STAND_X + JACK_X) / 2;
+  const midWorldY = 30;
+  const originX = animW / 2 - midWorldX * scale;
+  const originY = animTop + animH - 30;   // ground near bottom
+
+  ctx.translate(originX, originY);
+  ctx.scale(scale, -scale);
+
+  // Ground
+  ctx.strokeStyle = COLORS.ground;
+  ctx.lineWidth = 2 / scale;
+  ctx.beginPath();
+  ctx.moveTo(-500, 0); ctx.lineTo(1500, 0); ctx.stroke();
+
+  if (beat.jackAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = beat.jackAlpha;
+    drawJackAndRope(beat.leverT, beat.ropeAttachedToPlayer, beat.pose, beat.armReach);
+    ctx.restore();
+  }
+
+  if (beat.backView) {
+    drawPlayerBackWalking(beat.walkT);
+  } else {
+    drawPlayerSide(beat.pose, beat.ropeAttachedToPlayer, beat.armReach);
+  }
+
+  ctx.restore();
+}
+
+/* =======================================================================
+   LEGEND  (top half)
+   -----------------------------------------------------------------------
+   Four rows, each 10% of screen height max. Each row: object drawing on
+   the left, then a text placeholder + a square image placeholder on the
+   right side of the row.
+   ======================================================================= */
+function drawLegend(W, H) {
+  const rowH = Math.min(H * 0.10, (H * 0.50) / 4);
+  const totalH = rowH * 4;
+  const top = (H * 0.50 - totalH) / 2 + 6;
+
+  // Background panel
+  ctx.fillStyle = COLORS.legendBg;
+  ctx.fillRect(0, 0, W, H * 0.50);
+  ctx.strokeStyle = COLORS.ground;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.50);
+  ctx.lineTo(W, H * 0.50);
+  ctx.stroke();
+
+  const rows = [
+    { key: "jack",     label: "Jack & lever (start)" },
+    { key: "pulley",   label: "Pulley (start)" },
+    { key: "rope",     label: "Rope (start)" },
+    { key: "carabiner",label: "Carabiner" },
+  ];
+
+  const iconColW = Math.min(W * 0.20, rowH * 1.6);
+  const imgColW = Math.min(W * 0.14, rowH * 1.4);
+  const textStartX = iconColW + 12;
+  const imgStartX = W - imgColW - 12;
+
+  for (let i = 0; i < rows.length; i++) {
+    const y = top + i * rowH;
+    const row = rows[i];
+
+    // Icon box
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(12, y + 4, iconColW - 12, rowH - 8);
+
+    // Draw the object in its starting pose inside the icon box
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(12, y + 4, iconColW - 12, rowH - 8);
+    ctx.clip();
+    drawLegendIcon(row.key, 12, y + 4, iconColW - 12, rowH - 8);
+    ctx.restore();
+
+    // Text placeholder
+    ctx.fillStyle = COLORS.legendText;
+    ctx.font = "14px system-ui";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(row.label, textStartX, y + rowH * 0.30);
+
+    // Image placeholder square (10% of screen height max)
+    const imgSize = Math.min(rowH - 10, H * 0.10);
+    const imgX = imgStartX;
+    const imgY = y + (rowH - imgSize) / 2;
+    ctx.strokeStyle = COLORS.ground;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(imgX, imgY, imgSize, imgSize);
+    ctx.fillStyle = COLORS.legendText;
+    ctx.font = "11px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("image", imgX + imgSize / 2, imgY + imgSize / 2);
+  }
+}
+
+function drawLegendIcon(key, x, y, w, h) {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const s = Math.min(w, h) / 3;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  if (key === "jack") {
+    // mini jack + lever
+    ctx.fillStyle = COLORS.jack;
+    ctx.fillRect(-s * 0.35, s * 0.2, s * 0.7, s * 0.7);
+    ctx.strokeStyle = COLORS.lever;
+    ctx.lineWidth = Math.max(1, s * 0.10);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.35, s * 0.2);
+    ctx.lineTo(-s * 1.1, -s * 0.7);
+    ctx.stroke();
+  } else if (key === "pulley") {
+    ctx.fillStyle = COLORS.pulley;
+    ctx.beginPath();
+    ctx.arc(0, s * 0.2, s * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COLORS.bg;
+    ctx.beginPath();
+    ctx.arc(0, s * 0.2, s * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.rope;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.2);
+    ctx.lineTo(0, s * 0.2 - s * 0.5);
+    ctx.stroke();
+  } else if (key === "rope") {
+    ctx.strokeStyle = COLORS.rope;
+    ctx.lineWidth = Math.max(1, s * 0.12);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 1.2);
+    ctx.lineTo(0, s * 0.4);
+    ctx.stroke();
+    // little loop
+    ctx.beginPath();
+    ctx.arc(s * 0.3, s * 0.6, s * 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (key === "carabiner") {
+    ctx.strokeStyle = COLORS.carabiner;
+    ctx.lineWidth = Math.max(1.5, s * 0.18);
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* =======================================================================
+   JACK + ROPE
+   ======================================================================= */
+function drawJackAndRope(leverT, attached, pose, armReach) {
+  const pivot = { x: JACK_X, y: LEVER_TOP_Y };
+
+  const ang = LEVER_ANG_START + (LEVER_ANG_PUSHUP - LEVER_ANG_START) * leverT;
+  const tip = { x: pivot.x + Math.cos(ang) * LEVER_LEN,
+                y: pivot.y + Math.sin(ang) * LEVER_LEN };
+
+  ctx.fillStyle = COLORS.jack;
+  ctx.fillRect(JACK_X - JACK_W / 2, 0, JACK_W, JACK_H);
+  ctx.fillStyle = COLORS.jackDark;
+  ctx.fillRect(JACK_X - JACK_W / 2, JACK_H - 2, JACK_W, 2);
+
+  ctx.strokeStyle = COLORS.lever;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(pivot.x, pivot.y);
+  ctx.lineTo(tip.x, tip.y);
+  ctx.stroke();
+
+  let loopEnd;
+  if (attached && pose) {
+    loopEnd = { x: pose.shoulder.x, y: pose.shoulder.y };
+  } else {
+    loopEnd = { x: PULLEY.x - LOOP_OFFSET, y: PULLEY.y + 2 };
+  }
+
+  const exitPt = { x: PULLEY.x - PULLEY.r, y: PULLEY.y };
+
+  ctx.strokeStyle = COLORS.rope;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.lineTo(PULLEY.x, PULLEY.y + PULLEY.r);
+  ctx.stroke();
+
+  ctx.fillStyle = COLORS.pulley;
+  ctx.beginPath();
+  ctx.arc(PULLEY.x, PULLEY.y, PULLEY.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.bg;
+  ctx.beginPath();
+  ctx.arc(PULLEY.x, PULLEY.y, PULLEY.r * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = COLORS.rope;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(exitPt.x, exitPt.y);
+  ctx.lineTo(loopEnd.x, loopEnd.y);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(loopEnd.x, loopEnd.y, 3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Reaching hand (skin) toward loopEnd when armReach > 0
+  if (armReach > 0 && pose) {
+    const hand = {
+      x: pose.frontHand.x + (loopEnd.x - pose.frontHand.x) * armReach,
+      y: pose.frontHand.y + (loopEnd.y - pose.frontHand.y) * armReach,
+    };
+    ctx.fillStyle = COLORS.skin;
+    ctx.beginPath();
+    ctx.arc(hand.x, hand.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/* =======================================================================
+   PLAYER SIDE VIEW
+   ======================================================================= */
+function drawPlayerSide(pose, ropeAttached, armReach) {
+  const { hip, shoulder, head, frontHand, backFoot } = pose;
+  const H = PLAYER_H;
+  const torsoW = H * 0.09;
+  const limbW  = H * 0.07;
+  const headR  = H * 0.07;
+
+  // Torso
+  ctx.strokeStyle = COLORS.player;
+  ctx.lineWidth = torsoW;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(hip.x, hip.y);
+  ctx.lineTo(shoulder.x, shoulder.y);
+  ctx.stroke();
+
+  // Leg (single straight line, knee straight)
+  ctx.lineWidth = limbW;
+  ctx.beginPath();
+  ctx.moveTo(hip.x, hip.y);
+  ctx.lineTo(backFoot.x, backFoot.y);
+  ctx.stroke();
+
+  // Head
+  ctx.fillStyle = COLORS.player;
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, headR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Upper arm
+  const elbow = { x: shoulder.x + (frontHand.x - shoulder.x) * 0.55,
+                  y: shoulder.y + (frontHand.y - shoulder.y) * 0.55 };
+  ctx.strokeStyle = COLORS.player;
+  ctx.lineWidth = limbW * 0.8;
+  ctx.beginPath();
+  ctx.moveTo(shoulder.x, shoulder.y);
+  ctx.lineTo(elbow.x, elbow.y);
+  ctx.stroke();
+
+  // Forearm
+  ctx.strokeStyle = COLORS.skin;
+  ctx.lineWidth = limbW * 0.6;
+  ctx.beginPath();
+  ctx.moveTo(elbow.x, elbow.y);
+  ctx.lineTo(frontHand.x, frontHand.y);
+  ctx.stroke();
+
+  // Shoe
+  ctx.fillStyle = COLORS.player;
+  ctx.fillRect(backFoot.x - 6, backFoot.y - 2, 12, 5);
+  ctx.fillStyle = COLORS.sole;
+  ctx.fillRect(backFoot.x - 6, backFoot.y - 2, 12, 1);
+
+  // Carabiner on BACK of torso (opposite side of face direction)
+  const cb = { x: shoulder.x - 2, y: shoulder.y - 4 };
+  ctx.fillStyle = COLORS.carabiner;
+  ctx.beginPath();
+  ctx.arc(cb.x, cb.y, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.bg;
+  ctx.beginPath();
+  ctx.arc(cb.x, cb.y, 1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* =======================================================================
+   PLAYER BACK VIEW (walking)
+   ======================================================================= */
+function drawPlayerBackWalking(walkT) {
+  const cx = PLAYER_STAND_X + 20;
+  const cyFeet = 4;
+  const H = PLAYER_H;
+  const bob = Math.sin(walkT * Math.PI * 8) * (H * 0.012);
+  const footSwing = Math.sin(walkT * Math.PI * 8) * (H * 0.05);
+
+  const torsoW = H * 0.17;
+  const torsoH = H * 0.30;
+  const headR  = H * 0.07;
+  const limbW  = H * 0.06;
+
+  ctx.fillStyle = COLORS.player;
+  ctx.fillRect(cx - torsoW / 2, cyFeet + H * 0.20 + bob, torsoW, torsoH);
+  ctx.beginPath();
+  ctx.arc(cx, cyFeet + torsoH + H * 0.24 + bob, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.player;
+  ctx.lineWidth = limbW;
+  ctx.beginPath();
+  ctx.moveTo(cx - torsoW * 0.25, cyFeet + H * 0.20 + bob);
+  ctx.lineTo(cx - H * 0.07 + footSwing, cyFeet);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + torsoW * 0.25, cyFeet + H * 0.20 + bob);
+  ctx.lineTo(cx + H * 0.07 - footSwing, cyFeet);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.player;
+  ctx.fillRect(cx - H * 0.07 + footSwing - 5, cyFeet - 3, 12, 4);
+  ctx.fillRect(cx + H * 0.07 - footSwing - 7, cyFeet - 3, 12, 4);
+  ctx.fillStyle = COLORS.sole;
+  ctx.fillRect(cx - H * 0.07 + footSwing - 5, cyFeet - 3, 12, 1);
+  ctx.fillRect(cx + H * 0.07 - footSwing - 7, cyFeet - 3, 12, 1);
+  ctx.strokeStyle = COLORS.player;
+  ctx.lineWidth = limbW * 0.9;
+  ctx.beginPath();
+  ctx.moveTo(cx - torsoW / 2, cyFeet + torsoH + H * 0.15 + bob);
+  ctx.lineTo(cx - torsoW / 2 - H * 0.05 + footSwing * 0.6, cyFeet + torsoH - H * 0.01 + bob);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + torsoW / 2, cyFeet + torsoH + H * 0.15 + bob);
+  ctx.lineTo(cx + torsoW / 2 + H * 0.05 - footSwing * 0.6, cyFeet + torsoH - H * 0.01 + bob);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.skin;
+  ctx.beginPath();
+  ctx.arc(cx - torsoW / 2 - H * 0.05 + footSwing * 0.6, cyFeet + torsoH - H * 0.01 + bob, H * 0.03, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx + torsoW / 2 + H * 0.05 - footSwing * 0.6, cyFeet + torsoH - H * 0.01 + bob, H * 0.03, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* =======================================================================
+   LOOP
+   ======================================================================= */
+function tick(now) {
+  if (!running) return;
+  if (!lastTime) lastTime = now;
+  phaseT += (now - lastTime) / 1000;
+  lastTime = now;
+  draw();
+  rafId = requestAnimationFrame(tick);
+}
+
+/* =======================================================================
+   START / STOP
+   ======================================================================= */
+document.getElementById("startBtn").addEventListener("click", () => {
+  repTimeSec = Math.max(1, parseFloat(document.getElementById("inpRepTime").value) || 30);
+  walkPct = Math.min(100, Math.max(0, parseFloat(document.getElementById("inpWalkPct").value) || 0));
+
+  document.getElementById("setupScreen").style.display = "none";
+  document.getElementById("animScreen").classList.add("active");
+
+  requestAnimationFrame(() => {
+    resize();
+    running = true;
+    phaseT = 0;
+    lastTime = 0;
+    rafId = requestAnimationFrame(tick);
+  });
+});
+
+document.getElementById("stopBtn").addEventListener("click", () => {
+  running = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  document.getElementById("animScreen").classList.remove("active");
+  document.getElementById("setupScreen").style.display = "flex";
+});
+
+setTimeout(resize, 50);
+new ResizeObserver(resize).observe(document.getElementById("canvasWrap"));
+</script>
+</body>
+</html>
