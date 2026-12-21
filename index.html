@@ -20,168 +20,245 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    gap: 10px;
+    padding: 8px;
+    gap: 6px;
   }
 
-  /* ---- Round label ---- */
-  #round-label {
-    text-align: center;
-    font-size: 13px;
-    letter-spacing: 4px;
-    text-transform: uppercase;
-    opacity: 0.7;
-    padding-top: 6px;
+  /* ---- Top score ---- */
+  #score {
     flex: 0 0 auto;
-    transition: transform 0.15s;
+    text-align: center;
+    padding-top: 4px;
   }
-  #round-label.bump { transform: scale(1.18); }
+  #score .big {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+  #score .sub {
+    font-size: 13px;
+    opacity: 0.75;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
 
-  /* ---- Hill ---- */
-  #hill-wrap {
+  /* ---- Arena ---- */
+  #arena {
     flex: 1 1 auto;
     position: relative;
     display: flex;
-    align-items: center;
-    justify-content: center;
     min-height: 0;
+    border-top: 1px solid rgba(255,255,255,0.15);
+    border-bottom: 1px solid rgba(255,255,255,0.15);
   }
 
-  #hill {
+  .half {
+    flex: 1 1 50%;
     position: relative;
-    width: 100%;
-    height: 100%;
+    overflow: hidden;
   }
+  .half.left  { border-right: 1px solid rgba(255,255,255,0.15); }
 
-  .set {
+  /* time track */
+  .track {
     position: absolute;
-    width: 44px;
-    height: 44px;
-    margin-left: -22px;
-    margin-top: -22px;
-    border-radius: 50%;
-    border: 2px solid #fff;
-    background: #000;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 17px;
-    font-weight: 600;
-    transition: background 0.25s, color 0.25s, transform 0.25s, box-shadow 0.25s, opacity 0.25s;
-    opacity: 0.4;
-    will-change: transform;
+    left: 8%; right: 8%;
+    top: 46%;
+    height: 2px;
+    background: rgba(255,255,255,0.15);
   }
-
-  .set.done {
-    opacity: 0.85;
-    background: #fff;
-    color: #000;
-  }
-
-  .set.current {
-    opacity: 1;
-    background: #fff;
-    color: #000;
-    transform: scale(1.35);
-    box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255,255,255,0.55);
-    z-index: 5;
-    animation: hover 1.8s ease-in-out infinite;
-  }
-
-  .set.resting {
-    opacity: 1;
-    background: #fff;
-    color: #000;
-    transform: scale(1.35);
-    box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255,255,255,0.55);
-    z-index: 5;
-    animation: restHover 1.2s ease-in-out infinite;
-  }
-
-  @keyframes hover {
-    0%, 100% { translate: 0 0; }
-    50%      { translate: 0 -6px; }
-  }
-  @keyframes restHover {
-    0%, 100% { translate: 0 0; }
-    50%      { translate: 0 -8px; }
-  }
-
-  .set:not(.current):not(.resting) {
-    animation: idleHover 4s ease-in-out infinite;
-  }
-  @keyframes idleHover {
-    0%, 100% { translate: 0 0; }
-    50%      { translate: 0 -3px; }
-  }
-
-  .set.shake {
-    animation: shake 0.4s ease;
-  }
-  @keyframes shake {
-    0%   { translate: 0 0; }
-    20%  { translate: -6px 2px; }
-    40%  { translate: 6px -2px; }
-    60%  { translate: -4px 1px; }
-    80%  { translate: 4px -1px; }
-    100% { translate: 0 0; }
-  }
-
-  .spark {
+  .track .cursor {
     position: absolute;
-    width: 6px;
-    height: 6px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
     border-radius: 50%;
     background: #fff;
+    box-shadow: 0 0 10px 2px rgba(255,255,255,0.7);
+    left: 100%;
+    transition: left 0.1s linear;
+  }
+
+  /* timer readout */
+  .readout {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    opacity: 0.9;
+    background: rgba(0,0,0,0.7);
+    padding: 2px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.35);
+  }
+
+  /* players container: raised up so text below is clear */
+  .players {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 26%;       /* raised higher */
+    height: 44%;
     pointer-events: none;
-    z-index: 10;
-    animation: sparkOut 0.5s ease-out forwards;
   }
-  @keyframes sparkOut {
-    0%   { transform: translate(0,0) scale(1); opacity: 1; }
-    100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  .player {
+    position: absolute;
+    bottom: 0;
+    width: 70px;
+    height: 100px;
+    transform-origin: 50% 100%;
+    transition: transform 0.25s ease;
   }
 
-  /* ---- Rest prompt overlay - positioned low so it doesn't touch numbers ---- */
-  #rest-prompt {
+  /* Figure parts */
+  .hood {
+    position: absolute;
+    top: 0; left: 50%;
+    width: 28px; height: 16px;
+    margin-left: -14px;
+    border-radius: 14px 14px 0 0;
+    background: #000;
+    border: 2px solid #fff;
+    border-bottom: none;
+    box-sizing: border-box;
+  }
+  .head {
+    position: absolute;
+    top: 4px; left: 50%;
+    width: 22px; height: 22px;
+    margin-left: -11px;
+    border-radius: 50%;
+    background: #000;
+    border: 2px solid #fff;
+    box-sizing: border-box;
+  }
+  .torso {
+    position: absolute;
+    top: 26px; left: 50%;
+    width: 26px; height: 36px;
+    margin-left: -13px;
+    background: #000;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+  .legs {
+    position: absolute;
+    top: 60px; left: 50%;
+    width: 22px; height: 34px;
+    margin-left: -11px;
+    background: #000;
+    border: 2px solid #fff;
+    border-radius: 4px 4px 6px 6px;
+    box-sizing: border-box;
+  }
+  .shoe {
+    position: absolute;
+    bottom: -6px;
+    width: 20px; height: 8px;
+    background: #000;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .shoe.left  { left: -4px; }
+  .shoe.right { right: -4px; }
+  .shoe::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #fff;
+  }
+  .shoe::before {
+    content: "";
+    position: absolute;
+    left: 2px; right: 2px;
+    top: 2px;
+    height: 2px;
+    background: #e00;
+  }
+
+  /* ---- Rest text mid bottom (below players) ---- */
+  #rest-text {
     position: absolute;
     left: 50%;
-    bottom: 8px;
+    bottom: 6px;
     transform: translateX(-50%);
-    z-index: 20;
-    pointer-events: none;
-    text-align: center;
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    line-height: 1.2;
+    z-index: 30;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 1px;
     color: #fff;
+    text-shadow: 0 0 16px rgba(255,255,255,0.7);
+    background: rgba(0,0,0,0.85);
+    border: 2px solid rgba(255,255,255,0.7);
+    border-radius: 12px;
+    padding: 5px 16px;
+    white-space: nowrap;
     opacity: 0;
     transition: opacity 0.2s;
-    max-width: 88%;
-    padding: 6px 14px;
-    border-radius: 10px;
-    background: rgba(0,0,0,0.85);
-    border: 1px solid rgba(255,255,255,0.6);
-    white-space: nowrap;
-    animation: promptHover 1.6s ease-in-out infinite;
+    pointer-events: none;
+    animation: restHover 1.6s ease-in-out infinite;
   }
-  #rest-prompt.show { opacity: 1; }
+  #rest-text.show { opacity: 1; }
+  @keyframes restHover {
+    0%,100% { translate: 0 0; }
+    50%     { translate: 0 -4px; }
+  }
 
-  @keyframes promptHover {
-    0%, 100% { translate: 0 0; }
-    50%      { translate: 0 -4px; }
+  /* ---- Multiplier flash ---- */
+  #mult-flash {
+    position: absolute;
+    left: 50%; top: 36%;
+    transform: translate(-50%,-50%);
+    font-size: 42px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,255,255,0.8);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 40;
   }
+  #mult-flash.show { animation: multPop 0.9s ease-out forwards; }
+  @keyframes multPop {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.6); }
+    30%  { opacity: 1; transform: translate(-50%,-50%) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(1.0); }
+  }
+
+  /* ---- Time Up overlay ---- */
+  #timeup {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    background: rgba(0,0,0,0.6);
+    font-size: 46px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: #fff;
+    text-shadow: 0 0 24px rgba(255,255,255,0.9);
+  }
+  #timeup.show { display: flex; }
 
   /* ---- Controls ---- */
   #controls {
     flex: 0 0 auto;
     display: flex;
-    gap: 12px;
+    gap: 10px;
     padding: 4px 0;
+    align-items: center;
   }
-
   button.ctrl {
     flex: 1;
     background: #000;
@@ -190,220 +267,434 @@
     border-radius: 14px;
     font-size: 15px;
     font-weight: 700;
-    letter-spacing: 3px;
-    text-transform: uppercase;
     padding: 16px 0;
     cursor: pointer;
-    transition: transform 0.12s, background 0.12s, color 0.12s;
+    transition: transform 0.12s, background 0.12s;
   }
   button.ctrl:active {
-    transform: scale(0.94);
+    transform: scale(0.95);
     background: #fff;
-    color: #000;
   }
-  button.ctrl:hover {
-    translate: 0 -2px;
+
+  /* volume slider, no label */
+  #vol-wrap {
+    flex: 0 0 auto;
+    width: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.35);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    border: 2px solid #000;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    border: 2px solid #000;
   }
 </style>
 </head>
 <body>
 <div id="app">
 
-  <div id="round-label">Round 1</div>
+  <div id="score">
+    <div class="big" id="score-big">1 vs 1</div>
+    <div class="sub" id="score-sub">1 pushup vs 1 pushup</div>
+  </div>
 
-  <div id="hill-wrap">
-    <div id="hill"></div>
-    <div id="rest-prompt"></div>
+  <div id="arena">
+    <div class="half left" id="half-left">
+      <div class="readout" id="readout-left">8.0s</div>
+      <div class="track"><div class="cursor" id="cursor-left"></div></div>
+      <div class="players" id="players-left"></div>
+    </div>
+    <div class="half right" id="half-right">
+      <div class="readout" id="readout-right">8.0s</div>
+      <div class="track"><div class="cursor" id="cursor-right"></div></div>
+      <div class="players" id="players-right"></div>
+    </div>
+    <div id="rest-text"></div>
+    <div id="mult-flash"></div>
+    <div id="timeup">Time Up</div>
   </div>
 
   <div id="controls">
     <button class="ctrl" id="back"> </button>
     <button class="ctrl" id="forward"> </button>
+    <div id="vol-wrap">
+      <input type="range" id="vol" min="0" max="1" step="0.01" value="0.5">
+    </div>
   </div>
 
 </div>
 
 <script>
 (function () {
-  const hill = document.getElementById('hill');
-  const roundLabel = document.getElementById('round-label');
-  const btnFwd = document.getElementById('forward');
-  const btnBack = document.getElementById('back');
-  const restPrompt = document.getElementById('rest-prompt');
+  // ---------- DOM ----------
+  const scoreBig   = document.getElementById('score-big');
+  const scoreSub   = document.getElementById('score-sub');
+  const playersL   = document.getElementById('players-left');
+  const playersR   = document.getElementById('players-right');
+  const readL      = document.getElementById('readout-left');
+  const readR      = document.getElementById('readout-right');
+  const curL       = document.getElementById('cursor-left');
+  const curR       = document.getElementById('cursor-right');
+  const restText   = document.getElementById('rest-text');
+  const multFlash  = document.getElementById('mult-flash');
+  const timeupEl   = document.getElementById('timeup');
+  const btnFwd     = document.getElementById('forward');
+  const btnBack    = document.getElementById('back');
+  const volEl      = document.getElementById('vol');
 
-  let round = 1;
-  let step = 0;
-  let seq = [];
-
-  // Rest state: 'none' | 'full' | 'plank'
-  let restState = 'none';
-
-  function pyramid(n) {
-    const arr = [];
-    for (let i = 1; i <= n; i++) arr.push(i);
-    for (let i = n - 1; i >= 1; i--) arr.push(i);
-    return arr;
+  // ---------- Audio ----------
+  let audioCtx = null;
+  let masterGain = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = parseFloat(volEl.value);
+        masterGain.connect(audioCtx.destination);
+      } catch(e){}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  volEl.addEventListener('input', () => {
+    if (masterGain) masterGain.gain.value = parseFloat(volEl.value);
+  });
+  function beep(duration, freq) {
+    if (!audioCtx || !masterGain) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq || 880;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+    g.gain.setValueAtTime(0.25, t + duration - 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(g).connect(masterGain);
+    osc.start(t);
+    osc.stop(t + duration);
+  }
+  let buzzTimeouts = [];
+  function clearBuzzes() {
+    buzzTimeouts.forEach(id => clearTimeout(id));
+    buzzTimeouts = [];
+  }
+  function scheduleBuzzes(totalSeconds) {
+    const marks = [];
+    for (let r = Math.floor(totalSeconds / 10) * 10; r >= 10; r -= 10) {
+      const elapsed = totalSeconds - r;
+      marks.push({ elapsed, tens: r / 10 });
+    }
+    marks.forEach(m => {
+      const id = setTimeout(() => playDigits(m.tens), m.elapsed * 1000);
+      buzzTimeouts.push(id);
+    });
+  }
+  function playDigits(num) {
+    const str = String(num);
+    let t = 0;
+    str.split('').forEach((ch, idx) => {
+      const d = parseInt(ch, 10);
+      if (idx > 0) t += 1.0;
+      if (d > 0) {
+        for (let i = 0; i < d; i++) {
+          const id = setTimeout(() => beep(0.25, 880), t * 1000);
+          buzzTimeouts.push(id);
+          t += 0.5;
+        }
+      }
+    });
   }
 
-  function layout() {
-    hill.innerHTML = '';
-    const W = hill.clientWidth;
-    const H = hill.clientHeight;
-    const n = seq.length;
+  // ---------- State ----------
+  let round = 1;
+  let roundMax = 8;        // available seconds for this round
+  let timeLeft = 8;
+  let timerStart = null;
+  let rafId = null;
+  let timeUp = false;
 
-    const padX = 30;
-    const padTop = 30;
-    const padBottom = 30;
-    const usableW = W - padX * 2;
-    const usableH = H - padTop - padBottom;
+  let opponentCount = 1;   // doubles each round
+  let restState = 'full';  // 'full' | 'plank'
 
-    const maxRep = round;
+  // ---------- Players ----------
+  function makePlayer(facingLeft) {
+    const p = document.createElement('div');
+    p.className = 'player' + (facingLeft ? ' left-facing' : '');
+    p.innerHTML = `
+      <div class="hood"></div>
+      <div class="head"></div>
+      <div class="torso"></div>
+      <div class="legs">
+        <div class="shoe left"></div>
+        <div class="shoe right"></div>
+      </div>
+    `;
+    return p;
+  }
 
-    seq.forEach((rep, i) => {
-      const el = document.createElement('div');
-      el.className = 'set';
-      el.textContent = rep;
+  // Render players for current round
+  // Left: 1 player (me), facing right, centered.
+  // Right: opponentCount players facing left, evenly spaced.
+  // Order from middle-of-screen outward: index 0 = closest to center (left edge of right half),
+  // then further right. We'll place them right-to-left by index so index 0 is closest to center.
+  function renderPlayers() {
+    playersL.innerHTML = '';
+    const pL = makePlayer(false);
+    pL.style.left = '50%';
+    pL.style.marginLeft = '-35px';
+    pL.dataset.baseScale = 1;
+    playersL.appendChild(pL);
 
-      const x = padX + (n === 1 ? usableW / 2 : (usableW * i) / (n - 1));
-      const yRatio = maxRep === 1 ? 0.5 : (rep - 1) / (maxRep - 1);
-      const y = padTop + usableH * (1 - yRatio);
+    playersR.innerHTML = '';
+    const n = opponentCount;
+    for (let i = 0; i < n; i++) {
+      const p = makePlayer(true);
+      // i=0 closest to center (leftmost of right half), i=n-1 furthest right
+      const frac = (i + 0.5) / n;
+      p.style.left = (frac * 100) + '%';
+      p.style.marginLeft = '-35px';
+      const sc = n === 1 ? 1 : Math.max(0.35, 1 / Math.sqrt(n));
+      p.dataset.baseScale = sc;
+      p.style.transform = `scaleX(-1) scale(${sc})`;
+      playersR.appendChild(p);
+    }
+  }
 
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.dataset.index = i;
-      el.style.animationDelay = (i * 0.25) + 's';
+  function applyPose(p, pose) {
+    const leftFacing = p.classList.contains('left-facing');
+    const sc = parseFloat(p.dataset.baseScale || 1);
+    const sx = leftFacing ? -1 : 1;
+    if (pose === 'pushdown') {
+      p.style.transform = `scaleX(${sx}) scale(${sc}) rotate(90deg) translateY(30px)`;
+    } else {
+      p.style.transform = `scaleX(${sx}) scale(${sc})`;
+    }
+  }
 
-      hill.appendChild(el);
-    });
+  // ---------- Readouts ----------
+  function formatTime(s) {
+    return Math.max(0, s).toFixed(1) + 's';
+  }
+  function updateReadouts() {
+    readL.textContent = formatTime(timeLeft);
+    readR.textContent = formatTime(timeLeft);
+  }
+  function updateCursors() {
+    const frac = roundMax === 0 ? 0 : Math.max(0, Math.min(1, timeLeft / roundMax));
+    curL.style.left = (frac * 100) + '%';
+    curR.style.left = (frac * 100) + '%';
+  }
 
-    render();
+  // ---------- Pushup animation ----------
+  // My side: do all pushups of the round (1+2+...+round = total) spread over roundMax seconds.
+  // Opponent side: each opponent does exactly ONE pushup, each within its own time chunk
+  // (roundMax / opponentCount). Opponent closest to center goes first, then next to the right, etc.
+  let animId = null;
+  let animStart = 0;
+  let animRunning = false;
+
+  function startPushupAnimation() {
+    animRunning = true;
+    animStart = performance.now();
+    const totalPushups = (round * (round + 1)) / 2; // sum 1..round
+    const myPerPushupMs = (roundMax * 1000) / Math.max(1, totalPushups);
+
+    const oppPlayers = Array.from(playersR.querySelectorAll('.player'));
+    const n = oppPlayers.length;
+    const oppChunkMs = (roundMax * 1000) / Math.max(1, n);
+
+    // reset all to stand
+    const myPlayer = playersL.querySelector('.player');
+    applyPose(myPlayer, 'stand');
+    oppPlayers.forEach(p => applyPose(p, 'stand'));
+
+    function tick(now) {
+      if (!animRunning) return;
+      const elapsed = now - animStart;
+
+      // my pose: continuous pushups
+      const myPhase = (elapsed % myPerPushupMs) / myPerPushupMs;
+      applyPose(myPlayer, myPhase < 0.5 ? 'pushdown' : 'stand');
+
+      // opponents: each in its own chunk, one pushup per chunk
+      for (let i = 0; i < n; i++) {
+        const chunkStart = i * oppChunkMs;
+        const chunkEnd = (i + 1) * oppChunkMs;
+        const p = oppPlayers[i];
+        if (elapsed >= chunkStart && elapsed < chunkEnd) {
+          const local = (elapsed - chunkStart) / oppChunkMs; // 0..1
+          applyPose(p, local < 0.5 ? 'pushdown' : 'stand');
+        } else if (elapsed >= chunkEnd) {
+          applyPose(p, 'stand');
+        } else {
+          applyPose(p, 'stand');
+        }
+      }
+
+      animId = requestAnimationFrame(tick);
+    }
+    animId = requestAnimationFrame(tick);
+  }
+
+  function stopPushupAnimation() {
+    animRunning = false;
+    if (animId) cancelAnimationFrame(animId);
+    animId = null;
+    const myPlayer = playersL.querySelector('.player');
+    if (myPlayer) applyPose(myPlayer, 'stand');
+    playersR.querySelectorAll('.player').forEach(p => applyPose(p, 'stand'));
+  }
+
+  // ---------- Render ----------
+  function renderScore() {
+    scoreBig.textContent = `1 vs ${opponentCount}`;
+    scoreSub.textContent = `1 pushup vs 1 pushup`;
+  }
+
+  function renderRest() {
+    if (restState === 'full') {
+      restText.textContent = 'Full Rest';
+      restText.classList.add('show');
+    } else {
+      restText.textContent = 'One Arm Plank Rest Allowed';
+      restText.classList.add('show');
+    }
   }
 
   function render() {
-    const nodes = hill.querySelectorAll('.set');
-    nodes.forEach((el, i) => {
-      el.classList.remove('current', 'done', 'resting');
-      if (i < step) el.classList.add('done');
-      if (i === step) {
-        if (restState === 'full') el.classList.add('resting');
-        else el.classList.add('current');
-      }
-    });
-    roundLabel.textContent = 'Round ' + round;
-
-    if (restState === 'full') {
-      restPrompt.textContent = 'Rest';
-      restPrompt.classList.add('show');
-    } else if (restState === 'plank') {
-      restPrompt.textContent = 'One Arm Plank Rest';
-      restPrompt.classList.add('show');
-    } else {
-      restPrompt.classList.remove('show');
-    }
+    renderScore();
+    renderRest();
+    updateReadouts();
+    updateCursors();
   }
 
-  function spark(el) {
-    const hillRect = hill.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const cx = r.left - hillRect.left + r.width / 2;
-    const cy = r.top - hillRect.top + r.height / 2;
-
-    const count = 10;
-    for (let i = 0; i < count; i++) {
-      const s = document.createElement('div');
-      s.className = 'spark';
-      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const dist = 26 + Math.random() * 18;
-      s.style.left = (cx - 3) + 'px';
-      s.style.top = (cy - 3) + 'px';
-      s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
-      s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
-      hill.appendChild(s);
-      setTimeout(() => s.remove(), 520);
-    }
-  }
-
-  function shakeAndSpark(el) {
-    el.classList.add('shake');
-    spark(el);
-    setTimeout(() => el.classList.remove('shake'), 420);
-  }
-
-  function forward() {
-    const nodes = hill.querySelectorAll('.set');
-
-    if (restState === 'none') {
-      const cur = nodes[step];
-      if (cur) shakeAndSpark(cur);
-      restState = 'full';
-      render();
-      return;
-    }
-
-    if (restState === 'full') {
-      restState = 'plank';
-      step++;
-      if (step >= seq.length) {
-        round++;
-        seq = pyramid(round);
-        step = 0;
-        roundLabel.classList.add('bump');
-        setTimeout(() => roundLabel.classList.remove('bump'), 200);
-        layout();
-        restState = 'plank';
-        render();
-        const first = hill.querySelector('.set.current');
-        if (first) spark(first);
+  // ---------- Timer ----------
+  function startTimer() {
+    timerStart = performance.now();
+    ensureAudio();
+    clearBuzzes();
+    scheduleBuzzes(roundMax);
+    if (rafId) cancelAnimationFrame(rafId);
+    function tick(now) {
+      if (timeUp) return;
+      const elapsed = (now - timerStart) / 1000;
+      timeLeft = roundMax - elapsed;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateReadouts();
+        updateCursors();
+        triggerTimeUp();
         return;
       }
-      render();
-      return;
+      updateReadouts();
+      updateCursors();
+      rafId = requestAnimationFrame(tick);
     }
-
-    if (restState === 'plank') {
-      restState = 'none';
-      render();
-      return;
-    }
+    rafId = requestAnimationFrame(tick);
   }
 
-  function back() {
-    if (restState === 'plank') {
-      restState = 'full';
-      if (step === 0) {
-        if (round > 1) {
-          round--;
-          seq = pyramid(round);
-          step = seq.length - 1;
-          layout();
-        }
-      } else {
-        step--;
-      }
-      render();
-      return;
-    }
+  function stopTimer() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    clearBuzzes();
+  }
 
-    if (restState === 'full') {
-      restState = 'none';
-      render();
-      return;
-    }
+  function triggerTimeUp() {
+    timeUp = true;
+    stopTimer();
+    stopPushupAnimation();
+    timeupEl.classList.add('show');
+  }
+  function clearTimeUp() {
+    timeUp = false;
+    timeupEl.classList.remove('show');
+  }
 
-    if (step === 0) {
-      if (round > 1) {
-        round--;
-        seq = pyramid(round);
-        step = seq.length - 1;
-        layout();
-      }
-      return;
-    }
-    step--;
+  // ---------- Flow ----------
+  /*
+    Round structure:
+      - Each round: 1 pushup vs 1 pushup (opponents each do 1).
+      - On press: if in 'full' -> start pushups (timer + animation), state='plank'.
+      - On press while 'plank' -> complete round, apply doubling of opponents,
+        show multiplier, start next round's pushups immediately (state='plank').
+      - Back: stops timer, returns to 'full'.
+  */
+
+  function startNextRound() {
+    round++;
+    roundMax = round * 8;
+    opponentCount = Math.pow(2, round - 1);
+    renderPlayers();
+    multFlash.textContent = 'X' + opponentCount;
+    multFlash.classList.remove('show');
+    void multFlash.offsetWidth;
+    multFlash.classList.add('show');
+  }
+
+  function beginPushups() {
+    timeLeft = roundMax;
+    updateReadouts();
+    updateCursors();
+    startTimer();
+    startPushupAnimation();
+    restState = 'plank';
     render();
   }
 
-  btnFwd.addEventListener('click', forward);
+  function forward() {
+    if (timeUp) return;
+    ensureAudio();
+
+    if (restState === 'plank') {
+      // complete round, then double opponents and start next round's pushups
+      stopTimer();
+      stopPushupAnimation();
+      startNextRound();
+      beginPushups();
+      return;
+    }
+
+    // from 'full' -> start pushups
+    beginPushups();
+  }
+
+  function back() {
+    if (timeUp) return;
+    if (restState === 'plank') {
+      stopTimer();
+      stopPushupAnimation();
+      timeLeft = roundMax;
+      updateReadouts();
+      updateCursors();
+      restState = 'full';
+      render();
+    }
+  }
+
+  btnFwd.addEventListener('click', () => { ensureAudio(); forward(); });
   btnBack.addEventListener('click', back);
 
   window.addEventListener('keydown', (e) => {
@@ -411,16 +702,14 @@
     if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
   });
 
-  let resizeTimer;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 120);
-  });
-
-  seq = pyramid(round);
-  step = 0;
-  restState = 'none';
-  layout();
+  // ---------- Init ----------
+  round = 1;
+  roundMax = round * 8;
+  timeLeft = roundMax;
+  opponentCount = 1;
+  restState = 'full';
+  renderPlayers();
+  render();
 })();
 </script>
 </body>
