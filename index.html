@@ -1,1 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pushup Pyramid</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+  html, body {
+    height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  /* ---- Round label ---- */
+  #round-label {
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    opacity: 0.7;
+    padding-top: 6px;
+    flex: 0 0 auto;
+    transition: transform 0.15s;
+  }
+  #round-label.bump { transform: scale(1.18); }
+
+  /* ---- Hill ---- */
+  #hill-wrap {
+    flex: 1 1 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  #hill {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .set {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: #000;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 600;
+    transition: background 0.25s, color 0.25s, transform 0.25s, box-shadow 0.25s, opacity 0.25s;
+    opacity: 0.4;
+    will-change: transform;
+  }
+
+  .set.done {
+    opacity: 0.85;
+    background: #fff;
+    color: #000;
+  }
+
+  .set.current {
+    opacity: 1;
+    background: #fff;
+    color: #000;
+    transform: scale(1.35);
+    box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255,255,255,0.55);
+    z-index: 5;
+    animation: hover 1.8s ease-in-out infinite;
+  }
+
+  .set.resting {
+    opacity: 1;
+    background: #fff;
+    color: #000;
+    transform: scale(1.35);
+    box-shadow: 0 0 0 3px #fff, 0 0 24px 6px rgba(255,255,255,0.55);
+    z-index: 5;
+    animation: restHover 1.2s ease-in-out infinite;
+  }
+
+  @keyframes hover {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -6px; }
+  }
+  @keyframes restHover {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -8px; }
+  }
+
+  .set:not(.current):not(.resting) {
+    animation: idleHover 4s ease-in-out infinite;
+  }
+  @keyframes idleHover {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -3px; }
+  }
+
+  .set.shake {
+    animation: shake 0.4s ease;
+  }
+  @keyframes shake {
+    0%   { translate: 0 0; }
+    20%  { translate: -6px 2px; }
+    40%  { translate: 6px -2px; }
+    60%  { translate: -4px 1px; }
+    80%  { translate: 4px -1px; }
+    100% { translate: 0 0; }
+  }
+
+  .spark {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fff;
+    pointer-events: none;
+    z-index: 10;
+    animation: sparkOut 0.5s ease-out forwards;
+  }
+  @keyframes sparkOut {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  }
+
+  /* ---- Rest prompt overlay - positioned low so it doesn't touch numbers ---- */
+  #rest-prompt {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 20;
+    pointer-events: none;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+    color: #fff;
+    opacity: 0;
+    transition: opacity 0.2s;
+    max-width: 88%;
+    padding: 6px 14px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.85);
+    border: 1px solid rgba(255,255,255,0.6);
+    white-space: nowrap;
+    animation: promptHover 1.6s ease-in-out infinite;
+  }
+  #rest-prompt.show { opacity: 1; }
+
+  @keyframes promptHover {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -4px; }
+  }
+
+  /* ---- Controls ---- */
+  #controls {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 12px;
+    padding: 4px 0;
+  }
+
+  button.ctrl {
+    flex: 1;
+    background: #000;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 16px 0;
+    cursor: pointer;
+    transition: transform 0.12s, background 0.12s, color 0.12s;
+  }
+  button.ctrl:active {
+    transform: scale(0.94);
+    background: #fff;
+    color: #000;
+  }
+  button.ctrl:hover {
+    translate: 0 -2px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="round-label">Round 1</div>
+
+  <div id="hill-wrap">
+    <div id="hill"></div>
+    <div id="rest-prompt"></div>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl" id="back"> </button>
+    <button class="ctrl" id="forward"> </button>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  const hill = document.getElementById('hill');
+  const roundLabel = document.getElementById('round-label');
+  const btnFwd = document.getElementById('forward');
+  const btnBack = document.getElementById('back');
+  const restPrompt = document.getElementById('rest-prompt');
+
+  let round = 1;
+  let step = 0;
+  let seq = [];
+
+  // Rest state: 'none' | 'full' | 'plank'
+  let restState = 'none';
+
+  function pyramid(n) {
+    const arr = [];
+    for (let i = 1; i <= n; i++) arr.push(i);
+    for (let i = n - 1; i >= 1; i--) arr.push(i);
+    return arr;
+  }
+
+  function layout() {
+    hill.innerHTML = '';
+    const W = hill.clientWidth;
+    const H = hill.clientHeight;
+    const n = seq.length;
+
+    const padX = 30;
+    const padTop = 30;
+    const padBottom = 30;
+    const usableW = W - padX * 2;
+    const usableH = H - padTop - padBottom;
+
+    const maxRep = round;
+
+    seq.forEach((rep, i) => {
+      const el = document.createElement('div');
+      el.className = 'set';
+      el.textContent = rep;
+
+      const x = padX + (n === 1 ? usableW / 2 : (usableW * i) / (n - 1));
+      const yRatio = maxRep === 1 ? 0.5 : (rep - 1) / (maxRep - 1);
+      const y = padTop + usableH * (1 - yRatio);
+
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+      el.dataset.index = i;
+      el.style.animationDelay = (i * 0.25) + 's';
+
+      hill.appendChild(el);
+    });
+
+    render();
+  }
+
+  function render() {
+    const nodes = hill.querySelectorAll('.set');
+    nodes.forEach((el, i) => {
+      el.classList.remove('current', 'done', 'resting');
+      if (i < step) el.classList.add('done');
+      if (i === step) {
+        if (restState === 'full') el.classList.add('resting');
+        else el.classList.add('current');
+      }
+    });
+    roundLabel.textContent = 'Round ' + round;
+
+    if (restState === 'full') {
+      restPrompt.textContent = 'Full Rest';
+      restPrompt.classList.add('show');
+    } else if (restState === 'plank') {
+      restPrompt.textContent = 'One Arm Plank Rest Allowed';
+      restPrompt.classList.add('show');
+    } else {
+      restPrompt.classList.remove('show');
+    }
+  }
+
+  function spark(el) {
+    const hillRect = hill.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const cx = r.left - hillRect.left + r.width / 2;
+    const cy = r.top - hillRect.top + r.height / 2;
+
+    const count = 10;
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement('div');
+      s.className = 'spark';
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const dist = 26 + Math.random() * 18;
+      s.style.left = (cx - 3) + 'px';
+      s.style.top = (cy - 3) + 'px';
+      s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+      s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+      hill.appendChild(s);
+      setTimeout(() => s.remove(), 520);
+    }
+  }
+
+  function shakeAndSpark(el) {
+    el.classList.add('shake');
+    spark(el);
+    setTimeout(() => el.classList.remove('shake'), 420);
+  }
+
+  function forward() {
+    const nodes = hill.querySelectorAll('.set');
+
+    if (restState === 'none') {
+      const cur = nodes[step];
+      if (cur) shakeAndSpark(cur);
+      restState = 'full';
+      render();
+      return;
+    }
+
+    if (restState === 'full') {
+      restState = 'plank';
+      step++;
+      if (step >= seq.length) {
+        round++;
+        seq = pyramid(round);
+        step = 0;
+        roundLabel.classList.add('bump');
+        setTimeout(() => roundLabel.classList.remove('bump'), 200);
+        layout();
+        restState = 'plank';
+        render();
+        const first = hill.querySelector('.set.current');
+        if (first) spark(first);
+        return;
+      }
+      render();
+      return;
+    }
+
+    if (restState === 'plank') {
+      restState = 'none';
+      render();
+      return;
+    }
+  }
+
+  function back() {
+    if (restState === 'plank') {
+      restState = 'full';
+      if (step === 0) {
+        if (round > 1) {
+          round--;
+          seq = pyramid(round);
+          step = seq.length - 1;
+          layout();
+        }
+      } else {
+        step--;
+      }
+      render();
+      return;
+    }
+
+    if (restState === 'full') {
+      restState = 'none';
+      render();
+      return;
+    }
+
+    if (step === 0) {
+      if (round > 1) {
+        round--;
+        seq = pyramid(round);
+        step = seq.length - 1;
+        layout();
+      }
+      return;
+    }
+    step--;
+    render();
+  }
+
+  btnFwd.addEventListener('click', forward);
+  btnBack.addEventListener('click', back);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); forward(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layout, 120);
+  });
+
+  seq = pyramid(round);
+  step = 0;
+  restState = 'none';
+  layout();
+})();
+</script>
+</body>
+</html>
