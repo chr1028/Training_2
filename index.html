@@ -362,11 +362,11 @@
 
   <div id="arena">
     <div class="half left" id="half-left">
-      <div class="readout" id="readout-left">8.0s</div>
+      <div class="readout" id="readout-left">14.0s</div>
       <div class="players" id="players-left"></div>
     </div>
     <div class="half right" id="half-right">
-      <div class="readout" id="readout-right">8.0s</div>
+      <div class="readout" id="readout-right">14.0s</div>
       <div class="players" id="players-right"></div>
     </div>
     <div id="overlay"></div>
@@ -468,8 +468,8 @@
 
   // ---------- State ----------
   let round = 1;
-  let roundMax = 8;
-  let timeLeft = 8;
+  let roundMax = 14;          // round 1 fixed to 14s
+  let timeLeft = 14;
   let timerStart = null;
   let rafId = null;
   let timeUp = false;
@@ -478,7 +478,7 @@
   let running = false;
   let busyAnim = false;
 
-  let baseTime = 8;
+  let baseTime = 14;          // default before round 1 completes
   let round1Done = false;
 
   let mySide = 'left';
@@ -491,7 +491,7 @@
   let ballAnimRunning = false;
   let ballStartPos = 0;
   let ballTargetPos = 1;
-  let ballDuration = 8;
+  let ballDuration = 14;
   let ballIntensity = 1;
   let sparkInterval = null;
 
@@ -790,14 +790,12 @@
     }, 1100);
   }
 
-  // ---------- Round time rule: baseTime * round + baseTime * round ----------
+  // ---------- Round time rule ----------
   function computeRoundMax(roundNum) {
-    // X [current round number] plus X [current round number]
-    // = (baseTime * roundNum) + (baseTime * roundNum) = baseTime * roundNum * 2
     return baseTime * roundNum * 2;
   }
 
-  // ---------- Round start (auto) ----------
+  // ---------- Round start ----------
   function startRound() {
     timeLeft = roundMax;
     updateReadouts();
@@ -817,8 +815,8 @@
     stopBallAnimation();
     const myFinishTime = roundMax - timeLeft;
     if (!round1Done) {
-      baseTime = Math.min(myFinishTime, 8);
-      if (baseTime <= 0) baseTime = 8;
+      baseTime = Math.min(myFinishTime, 14);   // cap at 14 (round 1 max)
+      if (baseTime <= 0) baseTime = 14;
       round1Done = true;
     }
 
@@ -862,10 +860,8 @@
 
   // ---------- Init ----------
   round = 1;
-  baseTime = 8;
-  roundMax = computeRoundMax(round);   // round 1: 8*1 + 8*1 = 16s... 
-  // Keep round 1 fixed at 8s as before; rule applies from round 2 onward:
-  roundMax = 8;
+  baseTime = 14;
+  roundMax = 14;           // round 1 fixed to 14 seconds
   timeLeft = roundMax;
   opponentCount = 1;
   mySide = 'left';
