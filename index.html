@@ -20,29 +20,105 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    padding: 8px;
+    padding: 6px;
     gap: 6px;
   }
 
-  /* ---- Top score ---- */
+  /* ============ TOP QUARTER: ball animation ============ */
+  #ballzone {
+    flex: 0 0 25%;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  #ball {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 26px;
+    height: 26px;
+    margin-left: -13px;
+    margin-top: -13px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px 2px rgba(255,255,255,0.6);
+    transition: left 0.1s linear;
+    z-index: 3;
+  }
+
+  #ballpuncher {
+    position: absolute;
+    top: 50%;
+    width: 70px;
+    height: 100px;
+    margin-top: -50px;
+    z-index: 4;
+    transition: left 0.4s ease, opacity 0.3s, transform 0.3s;
+    transform-origin: 50% 100%;
+    scale: 0.62;
+  }
+  .puncharm {
+    position: absolute;
+    top: 32px;
+    width: 26px;
+    height: 8px;
+    background: #000;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    box-sizing: border-box;
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.2s;
+  }
+  #ballpuncher.facing-right .puncharm {
+    left: 55px;
+    transform-origin: left center;
+    transform: scaleX(0.3);
+  }
+  #ballpuncher.facing-left .puncharm {
+    right: 55px;
+    transform-origin: right center;
+    transform: scaleX(0.3);
+  }
+  #ballpuncher.punching .puncharm { opacity: 1; transform: scaleX(1.4); }
+
+  .ballspark {
+    position: absolute;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: #fff;
+    pointer-events: none;
+    z-index: 2;
+    animation: ballsparkOut 0.5s ease-out forwards;
+  }
+  @keyframes ballsparkOut {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+  }
+
+  #ballzone.shake { animation: zoneShake 0.15s linear infinite; }
+  @keyframes zoneShake {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-1px, 1px); }
+    50%  { transform: translate(1px, -1px); }
+    75%  { transform: translate(-1px, -1px); }
+    100% { transform: translate(1px, 1px); }
+  }
+
+  /* ============ BOTTOM 3/4 ============ */
   #score {
     flex: 0 0 auto;
     text-align: center;
-    padding-top: 4px;
+    padding-top: 2px;
   }
   #score .big {
     font-size: 20px;
     font-weight: 800;
     letter-spacing: 2px;
   }
-  #score .sub {
-    font-size: 13px;
-    opacity: 0.75;
-    letter-spacing: 1px;
-    margin-top: 2px;
-  }
 
-  /* ---- Arena ---- */
   #arena {
     flex: 1 1 auto;
     position: relative;
@@ -59,29 +135,6 @@
   }
   .half.left  { border-right: 1px solid rgba(255,255,255,0.15); }
 
-  /* time track */
-  .track {
-    position: absolute;
-    left: 8%; right: 8%;
-    top: 46%;
-    height: 2px;
-    background: rgba(255,255,255,0.15);
-  }
-  .track .cursor {
-    position: absolute;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    margin-left: -7px;
-    margin-top: -7px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 0 10px 2px rgba(255,255,255,0.7);
-    left: 100%;
-    transition: left 0.1s linear;
-  }
-
-  /* timer readout */
   .readout {
     position: absolute;
     top: 8px;
@@ -95,26 +148,32 @@
     padding: 2px 10px;
     border-radius: 8px;
     border: 1px solid rgba(255,255,255,0.35);
+    z-index: 5;
   }
 
-  /* players container: raised up so text below is clear */
   .players {
     position: absolute;
     left: 0; right: 0;
-    bottom: 26%;       /* raised higher */
+    bottom: 20%;
     height: 44%;
     pointer-events: none;
   }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+  }
+
   .player {
     position: absolute;
     bottom: 0;
     width: 70px;
     height: 100px;
     transform-origin: 50% 100%;
-    transition: transform 0.25s ease;
+    transition: transform 0.25s ease, left 0.6s ease, opacity 0.4s ease;
   }
 
-  /* Figure parts */
   .hood {
     position: absolute;
     top: 0; left: 50%;
@@ -185,35 +244,6 @@
     background: #e00;
   }
 
-  /* ---- Rest text mid bottom (below players) ---- */
-  #rest-text {
-    position: absolute;
-    left: 50%;
-    bottom: 6px;
-    transform: translateX(-50%);
-    z-index: 30;
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    color: #fff;
-    text-shadow: 0 0 16px rgba(255,255,255,0.7);
-    background: rgba(0,0,0,0.85);
-    border: 2px solid rgba(255,255,255,0.7);
-    border-radius: 12px;
-    padding: 5px 16px;
-    white-space: nowrap;
-    opacity: 0;
-    transition: opacity 0.2s;
-    pointer-events: none;
-    animation: restHover 1.6s ease-in-out infinite;
-  }
-  #rest-text.show { opacity: 1; }
-  @keyframes restHover {
-    0%,100% { translate: 0 0; }
-    50%     { translate: 0 -4px; }
-  }
-
-  /* ---- Multiplier flash ---- */
   #mult-flash {
     position: absolute;
     left: 50%; top: 36%;
@@ -234,7 +264,6 @@
     100% { opacity: 0; transform: translate(-50%,-50%) scale(1.0); }
   }
 
-  /* ---- Time Up overlay ---- */
   #timeup {
     position: absolute;
     inset: 0;
@@ -251,7 +280,6 @@
   }
   #timeup.show { display: flex; }
 
-  /* ---- Controls ---- */
   #controls {
     flex: 0 0 auto;
     display: flex;
@@ -276,7 +304,6 @@
     background: #fff;
   }
 
-  /* volume slider, no label */
   #vol-wrap {
     flex: 0 0 auto;
     width: 90px;
@@ -315,23 +342,34 @@
 <body>
 <div id="app">
 
+  <div id="ballzone">
+    <div id="ball"></div>
+    <div id="ballpuncher">
+      <div class="hood"></div>
+      <div class="head"></div>
+      <div class="torso"></div>
+      <div class="legs">
+        <div class="shoe left"></div>
+        <div class="shoe right"></div>
+      </div>
+      <div class="puncharm"></div>
+    </div>
+  </div>
+
   <div id="score">
     <div class="big" id="score-big">1 vs 1</div>
-    <div class="sub" id="score-sub">1 pushup vs 1 pushup</div>
   </div>
 
   <div id="arena">
     <div class="half left" id="half-left">
       <div class="readout" id="readout-left">8.0s</div>
-      <div class="track"><div class="cursor" id="cursor-left"></div></div>
       <div class="players" id="players-left"></div>
     </div>
     <div class="half right" id="half-right">
       <div class="readout" id="readout-right">8.0s</div>
-      <div class="track"><div class="cursor" id="cursor-right"></div></div>
       <div class="players" id="players-right"></div>
     </div>
-    <div id="rest-text"></div>
+    <div id="overlay"></div>
     <div id="mult-flash"></div>
     <div id="timeup">Time Up</div>
   </div>
@@ -348,21 +386,21 @@
 
 <script>
 (function () {
-  // ---------- DOM ----------
+  const ballzone   = document.getElementById('ballzone');
+  const ball       = document.getElementById('ball');
+  const puncher    = document.getElementById('ballpuncher');
   const scoreBig   = document.getElementById('score-big');
-  const scoreSub   = document.getElementById('score-sub');
   const playersL   = document.getElementById('players-left');
   const playersR   = document.getElementById('players-right');
   const readL      = document.getElementById('readout-left');
   const readR      = document.getElementById('readout-right');
-  const curL       = document.getElementById('cursor-left');
-  const curR       = document.getElementById('cursor-right');
-  const restText   = document.getElementById('rest-text');
   const multFlash  = document.getElementById('mult-flash');
   const timeupEl   = document.getElementById('timeup');
   const btnFwd     = document.getElementById('forward');
   const btnBack    = document.getElementById('back');
   const volEl      = document.getElementById('vol');
+  const arenaEl    = document.getElementById('arena');
+  const overlayEl  = document.getElementById('overlay');
 
   // ---------- Audio ----------
   let audioCtx = null;
@@ -430,14 +468,107 @@
 
   // ---------- State ----------
   let round = 1;
-  let roundMax = 8;        // available seconds for this round
+  let roundMax = 8;
   let timeLeft = 8;
   let timerStart = null;
   let rafId = null;
   let timeUp = false;
 
-  let opponentCount = 1;   // doubles each round
-  let restState = 'full';  // 'full' | 'plank'
+  let opponentCount = 1;
+  let running = false;        // workout running (pushups in progress)
+  let busyAnim = false;       // during swap animation
+
+  let baseTime = 8;
+  let round1Done = false;
+
+  let mySide = 'left';        // which half my player is on
+  let ballPos = 0;            // 0 = left end, 1 = right end (ball position in ballzone)
+  let ballDir = 1;            // direction ball is currently moving (+1 right, -1 left)
+
+  // ---------- Ball ----------
+  let ballAnimId = null;
+  let ballAnimStart = 0;
+  let ballAnimRunning = false;
+  let ballStartPos = 0;
+  let ballTargetPos = 1;
+  let ballDuration = 8;       // seconds for this travel
+  let ballIntensity = 1;
+  let sparkInterval = null;
+
+  function setBallVisual() {
+    const leftPct = 10 + ballPos * 80;
+    ball.style.left = leftPct + '%';
+
+    const pct = mySide === 'left' ? 8 : 92;
+    puncher.style.left = pct + '%';
+    puncher.style.marginLeft = '-35px';
+    puncher.classList.remove('facing-right', 'facing-left');
+    puncher.classList.add(mySide === 'left' ? 'facing-right' : 'facing-left');
+
+    const glowBlur = 6 + ballIntensity * 4;
+    const glowSpread = 2 + ballIntensity * 2;
+    ball.style.boxShadow = `0 0 ${glowBlur}px ${glowSpread}px rgba(255,255,255,${0.5 + Math.min(0.5, ballIntensity*0.1)})`;
+  }
+
+  // Start ball moving from current ballPos toward the opposite end over ballDuration seconds
+  function startBallTravel(durationSec) {
+    ballAnimRunning = true;
+    ballAnimStart = performance.now();
+    ballStartPos = ballPos;
+    ballTargetPos = ballDir > 0 ? 1 : 0;
+    ballDuration = durationSec;
+
+    if (sparkInterval) clearInterval(sparkInterval);
+    const sparkMs = Math.max(60, 260 - ballIntensity * 15);
+    sparkInterval = setInterval(emitBallSpark, sparkMs);
+    ballzone.classList.add('shake');
+
+    function tick(now) {
+      if (!ballAnimRunning) return;
+      const elapsed = (now - ballAnimStart) / 1000;
+      const frac = Math.min(1, elapsed / ballDuration);
+      ballPos = ballStartPos + (ballTargetPos - ballStartPos) * frac;
+      setBallVisual();
+      if (frac >= 1) {
+        ballAnimRunning = false;
+        if (sparkInterval) clearInterval(sparkInterval);
+        sparkInterval = null;
+        ballzone.classList.remove('shake');
+        return;
+      }
+      ballAnimId = requestAnimationFrame(tick);
+    }
+    ballAnimId = requestAnimationFrame(tick);
+  }
+
+  function stopBallAnimation() {
+    ballAnimRunning = false;
+    if (ballAnimId) cancelAnimationFrame(ballAnimId);
+    ballAnimId = null;
+    if (sparkInterval) clearInterval(sparkInterval);
+    sparkInterval = null;
+    ballzone.classList.remove('shake');
+  }
+
+  function emitBallSpark() {
+    const zr = ballzone.getBoundingClientRect();
+    const br = ball.getBoundingClientRect();
+    const cx = br.left - zr.left + br.width / 2;
+    const cy = br.top - zr.top + br.height / 2;
+    const count = 1 + Math.min(6, Math.floor(ballIntensity));
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement('div');
+      s.className = 'ballspark';
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 14 + Math.random() * 18 + ballIntensity * 2;
+      s.style.left = (cx - 2.5) + 'px';
+      s.style.top = (cy - 2.5) + 'px';
+      s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+      s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+      ballzone.appendChild(s);
+      setTimeout(() => s.remove(), 520);
+    }
+  }
 
   // ---------- Players ----------
   function makePlayer(facingLeft) {
@@ -455,38 +586,39 @@
     return p;
   }
 
-  // Render players for current round
-  // Left: 1 player (me), facing right, centered.
-  // Right: opponentCount players facing left, evenly spaced.
-  // Order from middle-of-screen outward: index 0 = closest to center (left edge of right half),
-  // then further right. We'll place them right-to-left by index so index 0 is closest to center.
   function renderPlayers() {
     playersL.innerHTML = '';
-    const pL = makePlayer(false);
-    pL.style.left = '50%';
-    pL.style.marginLeft = '-35px';
-    pL.dataset.baseScale = 1;
-    playersL.appendChild(pL);
-
     playersR.innerHTML = '';
+
+    const myFacingLeft = (mySide === 'right');
+    const oppFacingLeft = (mySide === 'left');
+
+    const myP = makePlayer(myFacingLeft);
+    myP.style.left = '50%';
+    myP.style.marginLeft = '-35px';
+    myP.dataset.baseScale = 1;
+    myP.style.transform = `scaleX(${myFacingLeft ? -1 : 1})`;
+    if (mySide === 'left') playersL.appendChild(myP);
+    else playersR.appendChild(myP);
+
     const n = opponentCount;
+    const oppParent = (mySide === 'left') ? playersR : playersL;
     for (let i = 0; i < n; i++) {
-      const p = makePlayer(true);
-      // i=0 closest to center (leftmost of right half), i=n-1 furthest right
+      const p = makePlayer(oppFacingLeft);
       const frac = (i + 0.5) / n;
       p.style.left = (frac * 100) + '%';
       p.style.marginLeft = '-35px';
       const sc = n === 1 ? 1 : Math.max(0.35, 1 / Math.sqrt(n));
       p.dataset.baseScale = sc;
-      p.style.transform = `scaleX(-1) scale(${sc})`;
-      playersR.appendChild(p);
+      p.style.transform = `scaleX(${oppFacingLeft ? -1 : 1}) scale(${sc})`;
+      oppParent.appendChild(p);
     }
   }
 
   function applyPose(p, pose) {
-    const leftFacing = p.classList.contains('left-facing');
+    const isLeftFacing = p.classList.contains('left-facing');
     const sc = parseFloat(p.dataset.baseScale || 1);
-    const sx = leftFacing ? -1 : 1;
+    const sx = isLeftFacing ? -1 : 1;
     if (pose === 'pushdown') {
       p.style.transform = `scaleX(${sx}) scale(${sc}) rotate(90deg) translateY(30px)`;
     } else {
@@ -494,24 +626,15 @@
     }
   }
 
-  // ---------- Readouts ----------
-  function formatTime(s) {
-    return Math.max(0, s).toFixed(1) + 's';
-  }
   function updateReadouts() {
-    readL.textContent = formatTime(timeLeft);
-    readR.textContent = formatTime(timeLeft);
+    readL.textContent = Math.max(0, timeLeft).toFixed(1) + 's';
+    readR.textContent = Math.max(0, timeLeft).toFixed(1) + 's';
   }
-  function updateCursors() {
-    const frac = roundMax === 0 ? 0 : Math.max(0, Math.min(1, timeLeft / roundMax));
-    curL.style.left = (frac * 100) + '%';
-    curR.style.left = (frac * 100) + '%';
+  function renderScore() {
+    scoreBig.textContent = `1 vs ${opponentCount}`;
   }
 
   // ---------- Pushup animation ----------
-  // My side: do all pushups of the round (1+2+...+round = total) spread over roundMax seconds.
-  // Opponent side: each opponent does exactly ONE pushup, each within its own time chunk
-  // (roundMax / opponentCount). Opponent closest to center goes first, then next to the right, etc.
   let animId = null;
   let animStart = 0;
   let animRunning = false;
@@ -519,41 +642,37 @@
   function startPushupAnimation() {
     animRunning = true;
     animStart = performance.now();
-    const totalPushups = (round * (round + 1)) / 2; // sum 1..round
+    const totalPushups = (round * (round + 1)) / 2;
     const myPerPushupMs = (roundMax * 1000) / Math.max(1, totalPushups);
 
-    const oppPlayers = Array.from(playersR.querySelectorAll('.player'));
+    const myParent = (mySide === 'left') ? playersL : playersR;
+    const oppParent = (mySide === 'left') ? playersR : playersL;
+    const myPlayer = myParent.querySelector('.player');
+    const oppPlayers = Array.from(oppParent.querySelectorAll('.player'));
     const n = oppPlayers.length;
     const oppChunkMs = (roundMax * 1000) / Math.max(1, n);
 
-    // reset all to stand
-    const myPlayer = playersL.querySelector('.player');
-    applyPose(myPlayer, 'stand');
+    if (myPlayer) applyPose(myPlayer, 'stand');
     oppPlayers.forEach(p => applyPose(p, 'stand'));
 
     function tick(now) {
       if (!animRunning) return;
       const elapsed = now - animStart;
-
-      // my pose: continuous pushups
-      const myPhase = (elapsed % myPerPushupMs) / myPerPushupMs;
-      applyPose(myPlayer, myPhase < 0.5 ? 'pushdown' : 'stand');
-
-      // opponents: each in its own chunk, one pushup per chunk
+      if (myPlayer) {
+        const myPhase = (elapsed % myPerPushupMs) / myPerPushupMs;
+        applyPose(myPlayer, myPhase < 0.5 ? 'pushdown' : 'stand');
+      }
       for (let i = 0; i < n; i++) {
-        const chunkStart = i * oppChunkMs;
-        const chunkEnd = (i + 1) * oppChunkMs;
+        const cs = i * oppChunkMs;
+        const ce = (i + 1) * oppChunkMs;
         const p = oppPlayers[i];
-        if (elapsed >= chunkStart && elapsed < chunkEnd) {
-          const local = (elapsed - chunkStart) / oppChunkMs; // 0..1
+        if (elapsed >= cs && elapsed < ce) {
+          const local = (elapsed - cs) / oppChunkMs;
           applyPose(p, local < 0.5 ? 'pushdown' : 'stand');
-        } else if (elapsed >= chunkEnd) {
-          applyPose(p, 'stand');
         } else {
           applyPose(p, 'stand');
         }
       }
-
       animId = requestAnimationFrame(tick);
     }
     animId = requestAnimationFrame(tick);
@@ -563,32 +682,9 @@
     animRunning = false;
     if (animId) cancelAnimationFrame(animId);
     animId = null;
-    const myPlayer = playersL.querySelector('.player');
-    if (myPlayer) applyPose(myPlayer, 'stand');
-    playersR.querySelectorAll('.player').forEach(p => applyPose(p, 'stand'));
-  }
-
-  // ---------- Render ----------
-  function renderScore() {
-    scoreBig.textContent = `1 vs ${opponentCount}`;
-    scoreSub.textContent = `1 pushup vs 1 pushup`;
-  }
-
-  function renderRest() {
-    if (restState === 'full') {
-      restText.textContent = 'Full Rest';
-      restText.classList.add('show');
-    } else {
-      restText.textContent = 'One Arm Plank Rest Allowed';
-      restText.classList.add('show');
-    }
-  }
-
-  function render() {
-    renderScore();
-    renderRest();
-    updateReadouts();
-    updateCursors();
+    [playersL, playersR].forEach(parent => {
+      parent.querySelectorAll('.player').forEach(p => applyPose(p, 'stand'));
+    });
   }
 
   // ---------- Timer ----------
@@ -599,98 +695,160 @@
     scheduleBuzzes(roundMax);
     if (rafId) cancelAnimationFrame(rafId);
     function tick(now) {
-      if (timeUp) return;
+      if (timeUp || !running) return;
       const elapsed = (now - timerStart) / 1000;
       timeLeft = roundMax - elapsed;
       if (timeLeft <= 0) {
         timeLeft = 0;
         updateReadouts();
-        updateCursors();
         triggerTimeUp();
         return;
       }
       updateReadouts();
-      updateCursors();
       rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
   }
-
   function stopTimer() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
     clearBuzzes();
   }
-
   function triggerTimeUp() {
     timeUp = true;
+    running = false;
     stopTimer();
     stopPushupAnimation();
+    stopBallAnimation();
     timeupEl.classList.add('show');
   }
-  function clearTimeUp() {
-    timeUp = false;
-    timeupEl.classList.remove('show');
-  }
 
-  // ---------- Flow ----------
-  /*
-    Round structure:
-      - Each round: 1 pushup vs 1 pushup (opponents each do 1).
-      - On press: if in 'full' -> start pushups (timer + animation), state='plank'.
-      - On press while 'plank' -> complete round, apply doubling of opponents,
-        show multiplier, start next round's pushups immediately (state='plank').
-      - Back: stops timer, returns to 'full'.
-  */
+  // ---------- Swap & double ----------
+  function swapSidesAndDouble(doneCb) {
+    busyAnim = true;
+    const oppParent = (mySide === 'left') ? playersR : playersL;
+    const myParent = (mySide === 'left') ? playersL : playersR;
+    const oppPlayers = Array.from(oppParent.querySelectorAll('.player'));
+    const myPlayer = myParent.querySelector('.player');
+    const ar = arenaEl.getBoundingClientRect();
 
-  function startNextRound() {
-    round++;
-    roundMax = round * 8;
-    opponentCount = Math.pow(2, round - 1);
-    renderPlayers();
-    multFlash.textContent = 'X' + opponentCount;
-    multFlash.classList.remove('show');
-    void multFlash.offsetWidth;
-    multFlash.classList.add('show');
-  }
+    oppPlayers.forEach((p) => {
+      const r = p.getBoundingClientRect();
+      const ov = makePlayer(mySide === 'left');
+      ov.style.position = 'absolute';
+      ov.style.left = (r.left - ar.left) + 'px';
+      ov.style.bottom = (ar.bottom - r.bottom) + 'px';
+      ov.style.opacity = '1';
+      ov.style.transition = 'left 0.7s ease, opacity 0.5s ease';
+      ov.dataset.baseScale = p.dataset.baseScale || 1;
+      const isLeftF = mySide === 'left';
+      ov.style.transform = `scaleX(${isLeftF ? 1 : -1}) scale(${ov.dataset.baseScale})`;
+      ov.style.zIndex = '55';
+      overlayEl.appendChild(ov);
+      const targetLeft = (mySide === 'left' ? ar.width * 0.25 : ar.width * 0.75) - 35;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          ov.style.left = targetLeft + 'px';
+        });
+      });
+      setTimeout(() => { ov.style.opacity = '0'; }, 650);
+      setTimeout(() => ov.remove(), 1100);
+    });
 
-  function beginPushups() {
-    timeLeft = roundMax;
-    updateReadouts();
-    updateCursors();
-    startTimer();
-    startPushupAnimation();
-    restState = 'plank';
-    render();
-  }
-
-  function forward() {
-    if (timeUp) return;
-    ensureAudio();
-
-    if (restState === 'plank') {
-      // complete round, then double opponents and start next round's pushups
-      stopTimer();
-      stopPushupAnimation();
-      startNextRound();
-      beginPushups();
-      return;
+    if (myPlayer) {
+      myPlayer.style.transition = 'opacity 0.5s ease';
+      setTimeout(() => { myPlayer.style.opacity = '0'; }, 350);
     }
 
-    // from 'full' -> start pushups
-    beginPushups();
+    setTimeout(() => {
+      mySide = (mySide === 'left') ? 'right' : 'left';
+      opponentCount = opponentCount * 2;
+      renderPlayers();
+      renderScore();
+
+      multFlash.textContent = 'X' + opponentCount;
+      multFlash.classList.remove('show');
+      void multFlash.offsetWidth;
+      multFlash.classList.add('show');
+
+      // Puncher punch animation and ball direction flip
+      ballDir = ballDir * -1;
+      setBallVisual();
+      puncher.classList.add('punching');
+      setTimeout(() => puncher.classList.remove('punching'), 350);
+
+      // Fade in my player on new side
+      const myParentNew = (mySide === 'left') ? playersL : playersR;
+      const pL = myParentNew.querySelector('.player');
+      if (pL) {
+        pL.style.opacity = '0';
+        pL.style.transition = 'opacity 0.4s ease';
+        requestAnimationFrame(() => { pL.style.opacity = '1'; });
+      }
+
+      setTimeout(() => {
+        busyAnim = false;
+        doneCb();
+      }, 500);
+    }, 1100);
+  }
+
+  // ---------- Round start (auto) ----------
+  function startRound() {
+    timeLeft = roundMax;
+    updateReadouts();
+    renderScore();
+    ballIntensity = Math.max(1, round);
+    // ball continues from wherever it is; direction was flipped by swap;
+    // duration = roundMax (current round's available time)
+    startBallTravel(roundMax);
+    running = true;
+    startTimer();
+    startPushupAnimation();
+  }
+
+  // ---------- Finish round, animate swap, then auto-start next round ----------
+  function finishRound() {
+    running = false;
+    stopTimer();
+    stopPushupAnimation();
+    stopBallAnimation();
+    const myFinishTime = roundMax - timeLeft;
+    if (!round1Done) {
+      baseTime = Math.min(myFinishTime, 8);
+      if (baseTime <= 0) baseTime = 8;
+      round1Done = true;
+    }
+
+    swapSidesAndDouble(() => {
+      round++;
+      roundMax = baseTime * round;
+      startRound();
+    });
+  }
+
+  // ---------- Buttons ----------
+  function forward() {
+    if (timeUp || busyAnim) return;
+    ensureAudio();
+    if (running) {
+      // Finish current round -> swap, double, auto-start next round
+      finishRound();
+    } else {
+      // First press: begin
+      startRound();
+    }
   }
 
   function back() {
-    if (timeUp) return;
-    if (restState === 'plank') {
+    if (timeUp || busyAnim) return;
+    if (running) {
+      running = false;
       stopTimer();
       stopPushupAnimation();
+      stopBallAnimation();
       timeLeft = roundMax;
       updateReadouts();
-      updateCursors();
-      restState = 'full';
-      render();
     }
   }
 
@@ -704,12 +862,17 @@
 
   // ---------- Init ----------
   round = 1;
-  roundMax = round * 8;
+  roundMax = 8;
   timeLeft = roundMax;
   opponentCount = 1;
-  restState = 'full';
+  mySide = 'left';
+  ballPos = 0;
+  ballDir = 1;
+  running = false;
   renderPlayers();
-  render();
+  renderScore();
+  updateReadouts();
+  setBallVisual();
 })();
 </script>
 </body>
