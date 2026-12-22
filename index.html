@@ -468,7 +468,7 @@
 
   // ---------- State ----------
   let round = 1;
-  let roundMax = 14;          // round 1 fixed to 14s
+  let roundMax = 14;
   let timeLeft = 14;
   let timerStart = null;
   let rafId = null;
@@ -478,7 +478,7 @@
   let running = false;
   let busyAnim = false;
 
-  let baseTime = 14;          // default before round 1 completes
+  let baseTime = 14;
   let round1Done = false;
 
   let mySide = 'left';
@@ -790,9 +790,10 @@
     }, 1100);
   }
 
-  // ---------- Round time rule ----------
+  // ---------- Round time rule: (baseTime * round) * (baseTime * round) ----------
   function computeRoundMax(roundNum) {
-    return baseTime * roundNum * 2;
+    const x = baseTime * roundNum;
+    return x * x;
   }
 
   // ---------- Round start ----------
@@ -815,7 +816,7 @@
     stopBallAnimation();
     const myFinishTime = roundMax - timeLeft;
     if (!round1Done) {
-      baseTime = Math.min(myFinishTime, 14);   // cap at 14 (round 1 max)
+      baseTime = Math.min(myFinishTime, 14);
       if (baseTime <= 0) baseTime = 14;
       round1Done = true;
     }
@@ -861,7 +862,7 @@
   // ---------- Init ----------
   round = 1;
   baseTime = 14;
-  roundMax = 14;           // round 1 fixed to 14 seconds
+  roundMax = 14;
   timeLeft = roundMax;
   opponentCount = 1;
   mySide = 'left';
