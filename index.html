@@ -468,7 +468,7 @@
 
   // ---------- State ----------
   let round = 1;
-  let roundMax = 14;
+  let roundMax = 14;          // round 1 fixed 14s
   let timeLeft = 14;
   let timerStart = null;
   let rafId = null;
@@ -478,8 +478,9 @@
   let running = false;
   let busyAnim = false;
 
-  let baseTime = 14;
-  let round1Done = false;
+  // lastRoundTime: my actual finish time of the most recent completed round.
+  // Initialised to 14 (round 1 max) so round 2 uses 14 * 2.
+  let lastRoundTime = 14;
 
   let mySide = 'left';
   let ballPos = 0;
@@ -790,10 +791,10 @@
     }, 1100);
   }
 
-  // ---------- Round time rule: (baseTime * round) * (baseTime * round) ----------
+  // ---------- Round time rule ----------
+  // next round time = last round's actual finish time × upcoming round number
   function computeRoundMax(roundNum) {
-    const x = baseTime * roundNum;
-    return x * x;
+    return lastRoundTime * roundNum;
   }
 
   // ---------- Round start ----------
@@ -814,12 +815,9 @@
     stopTimer();
     stopPushupAnimation();
     stopBallAnimation();
-    const myFinishTime = roundMax - timeLeft;
-    if (!round1Done) {
-      baseTime = Math.min(myFinishTime, 14);
-      if (baseTime <= 0) baseTime = 14;
-      round1Done = true;
-    }
+
+    const myFinishTime = Math.max(0.01, roundMax - timeLeft); // actual time this round
+    lastRoundTime = myFinishTime;   // self-adjusting base for next round
 
     swapSidesAndDouble(() => {
       round++;
@@ -861,8 +859,8 @@
 
   // ---------- Init ----------
   round = 1;
-  baseTime = 14;
-  roundMax = 14;
+  lastRoundTime = 14;         // round 1 uses 14 as its reference
+  roundMax = 14;              // round 1 fixed to 14s
   timeLeft = roundMax;
   opponentCount = 1;
   mySide = 'left';
