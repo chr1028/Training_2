@@ -475,15 +475,15 @@
   let timeUp = false;
 
   let opponentCount = 1;
-  let running = false;        // workout running (pushups in progress)
-  let busyAnim = false;       // during swap animation
+  let running = false;
+  let busyAnim = false;
 
   let baseTime = 8;
   let round1Done = false;
 
-  let mySide = 'left';        // which half my player is on
-  let ballPos = 0;            // 0 = left end, 1 = right end (ball position in ballzone)
-  let ballDir = 1;            // direction ball is currently moving (+1 right, -1 left)
+  let mySide = 'left';
+  let ballPos = 0;
+  let ballDir = 1;
 
   // ---------- Ball ----------
   let ballAnimId = null;
@@ -491,7 +491,7 @@
   let ballAnimRunning = false;
   let ballStartPos = 0;
   let ballTargetPos = 1;
-  let ballDuration = 8;       // seconds for this travel
+  let ballDuration = 8;
   let ballIntensity = 1;
   let sparkInterval = null;
 
@@ -510,7 +510,6 @@
     ball.style.boxShadow = `0 0 ${glowBlur}px ${glowSpread}px rgba(255,255,255,${0.5 + Math.min(0.5, ballIntensity*0.1)})`;
   }
 
-  // Start ball moving from current ballPos toward the opposite end over ballDuration seconds
   function startBallTravel(durationSec) {
     ballAnimRunning = true;
     ballAnimStart = performance.now();
@@ -771,13 +770,11 @@
       void multFlash.offsetWidth;
       multFlash.classList.add('show');
 
-      // Puncher punch animation and ball direction flip
       ballDir = ballDir * -1;
       setBallVisual();
       puncher.classList.add('punching');
       setTimeout(() => puncher.classList.remove('punching'), 350);
 
-      // Fade in my player on new side
       const myParentNew = (mySide === 'left') ? playersL : playersR;
       const pL = myParentNew.querySelector('.player');
       if (pL) {
@@ -793,21 +790,26 @@
     }, 1100);
   }
 
+  // ---------- Round time rule: baseTime * round + baseTime * round ----------
+  function computeRoundMax(roundNum) {
+    // X [current round number] plus X [current round number]
+    // = (baseTime * roundNum) + (baseTime * roundNum) = baseTime * roundNum * 2
+    return baseTime * roundNum * 2;
+  }
+
   // ---------- Round start (auto) ----------
   function startRound() {
     timeLeft = roundMax;
     updateReadouts();
     renderScore();
     ballIntensity = Math.max(1, round);
-    // ball continues from wherever it is; direction was flipped by swap;
-    // duration = roundMax (current round's available time)
     startBallTravel(roundMax);
     running = true;
     startTimer();
     startPushupAnimation();
   }
 
-  // ---------- Finish round, animate swap, then auto-start next round ----------
+  // ---------- Finish round ----------
   function finishRound() {
     running = false;
     stopTimer();
@@ -822,7 +824,7 @@
 
     swapSidesAndDouble(() => {
       round++;
-      roundMax = baseTime * round;
+      roundMax = computeRoundMax(round);
       startRound();
     });
   }
@@ -832,10 +834,8 @@
     if (timeUp || busyAnim) return;
     ensureAudio();
     if (running) {
-      // Finish current round -> swap, double, auto-start next round
       finishRound();
     } else {
-      // First press: begin
       startRound();
     }
   }
@@ -862,6 +862,9 @@
 
   // ---------- Init ----------
   round = 1;
+  baseTime = 8;
+  roundMax = computeRoundMax(round);   // round 1: 8*1 + 8*1 = 16s... 
+  // Keep round 1 fixed at 8s as before; rule applies from round 2 onward:
   roundMax = 8;
   timeLeft = roundMax;
   opponentCount = 1;
